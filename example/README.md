@@ -18,3 +18,13 @@ samples, guidance on mobile development, and a full API reference.
 ## macOS
 
 Real passkey flows on macOS need the associated-domains entitlement (`com.apple.developer.associated-domains` with `webcredentials:yourdomain.com`) in `macos/Runner/DebugProfile.entitlements` and `Release.entitlements`, plus a signing team. The checked-in runner builds without them but cannot complete registration or authentication.
+
+## Run on web
+
+Passkeys need a secure context, so use `localhost` (or https):
+
+```bash
+flutter run -d chrome --web-hostname localhost --web-port 8080
+```
+
+On web the example uses the page host as `rpId` (`localhost` here), so no association files are needed. The challenge in the example is a placeholder, so a real server is needed to verify the result. See the [web guide](../doc/guides/web.md).

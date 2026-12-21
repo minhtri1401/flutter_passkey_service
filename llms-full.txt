@@ -5,13 +5,13 @@
 
 <!-- ===== BEGIN README.md ===== -->
 
-# flutter_passkey_service: Passkeys (WebAuthn / FIDO2) for Flutter on iOS, macOS and Android
+# flutter_passkey_service: Passkeys (WebAuthn / FIDO2) for Flutter on iOS, macOS, Android and web
 
 [![pub package](https://img.shields.io/pub/v/flutter_passkey_service.svg)](https://pub.dev/packages/flutter_passkey_service)
 [![Pub Points](https://img.shields.io/pub/points/flutter_passkey_service)](https://pub.dev/packages/flutter_passkey_service/score)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-**flutter_passkey_service** is an open-source Flutter plugin that adds passkey registration and sign-in (WebAuthn / FIDO2) to iOS, macOS and Android apps. It wraps Apple's `AuthenticationServices` and Android's `CredentialManager` behind one type-safe Dart API, works with any WebAuthn server, and supports the PRF and largeBlob extensions for key derivation and on-credential storage.
+**flutter_passkey_service** is an open-source Flutter plugin that adds passkey registration and sign-in (WebAuthn / FIDO2) to iOS, macOS, Android and Flutter web apps. It wraps Apple's `AuthenticationServices`, Android's `CredentialManager` and the browser's WebAuthn API behind one type-safe Dart API, works with any WebAuthn server, and supports the PRF and largeBlob extensions for key derivation and on-credential storage.
 
 Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 
@@ -20,11 +20,11 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 | | |
 |---|---|
 | **What it does** | Create a passkey (`register`) and sign in with a passkey (`authenticate`) using Face ID, Touch ID, fingerprint or device PIN |
-| **Platforms** | iOS 16+, macOS 13+, Android API 28+ (library minSdk 23); Android build needs JDK 17+ and Flutter 3.44+ |
-| **Not supported** | Flutter web, Windows, Linux, conditional get / passkey autofill |
+| **Platforms** | iOS 16+, macOS 13+, Android API 28+ (library minSdk 23), web (secure context, browser with WebAuthn); Android build needs JDK 17+ and Flutter 3.44+ |
+| **Not supported** | Windows, Linux, conditional get / passkey autofill |
 | **Backend** | Any WebAuthn relying-party server (SimpleWebAuthn, webauthn4j, py_webauthn, go-webauthn, Corbado, Hanko, ...) |
 | **Extensions** | PRF (iOS 18+ / macOS 15+ / Android), largeBlob (iOS 17+ / macOS 14+ / Android), credProps |
-| **Native APIs** | `ASAuthorizationPlatformPublicKeyCredentialProvider` and `ASAuthorizationSecurityKeyPublicKeyCredentialProvider` (Darwin), `androidx.credentials.CredentialManager` 1.6.0 (Android) |
+| **Native APIs** | `ASAuthorizationPlatformPublicKeyCredentialProvider` and `ASAuthorizationSecurityKeyPublicKeyCredentialProvider` (Darwin), `androidx.credentials.CredentialManager` 1.6.0 (Android), `navigator.credentials` (web) |
 | **Errors** | One `PasskeyException` with a typed `PasskeyErrorType` enum on every platform |
 | **For AI agents** | [`llms.txt`](./llms.txt), [`llms-full.txt`](./llms-full.txt), [`context7.json`](./context7.json) |
 
@@ -37,6 +37,7 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 - [Domain Verification Setup](#-domain-verification-setup)
   - [iOS Setup](#ios-setup)
   - [Android Setup](#android-setup)
+- [Web setup](#web-setup)
 - [Usage Guide](#-usage-guide)
   - [Registration Flow](#1-registration-flow)
   - [Authentication Flow](#2-authentication-flow)
@@ -59,13 +60,13 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 ## ✨ Features
 
 - **Passwordless Authentication**: Secure biometric and device-based authentication.
-- **Cross-Platform**: Unifies iOS AuthenticationServices and Android Credential Manager APIs.
+- **Cross-Platform**: Unifies iOS and macOS AuthenticationServices, Android Credential Manager and the browser WebAuthn API (Flutter web).
 - **Cross-Device Sync**: Auto-sync across devices via iCloud Keychain and Google Password Manager.
 - **WebAuthn Compliant**: Full compliance with W3C WebAuthn standards.
 - **Advanced Extensions**: Native support for **PRF** (derive symmetric Key Encryption Keys) and **Large Blob** (store data directly on the passkey).
 - **Client Capabilities**: `getClientCapabilities()` reports which passkey features the device exposes, without showing UI.
-- **Conditional Passkey Upgrade**: `registerConditionally()` offers a passkey right after a password sign-in (iOS 18+ / macOS 15+ / Android).
-- **Security Keys on Apple**: hardware security keys are offered on iOS and macOS through `authenticatorAttachment` and `hints`.
+- **Conditional Passkey Upgrade**: `registerConditionally()` offers a passkey right after a password sign-in (iOS 18+ / macOS 15+ / Android, and browsers that report `conditionalCreate`).
+- **Security Keys on Apple**: hardware security keys are offered on iOS and macOS through `authenticatorAttachment` and `hints`. On web the browser decides which authenticators to show.
 - **Type-Safe API**: Reliable Flutter-to-native communication generated with Pigeon.
 - **JSON Serialization**: Easy conversion to and from server JSON responses.
 
@@ -76,6 +77,7 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 | **iOS**     | 16.0+          | Platform passkeys (iCloud Keychain). `excludeCredentials` 17.4+, Large Blob 17.0+, PRF 18.0+. For platform passkeys, `pubKeyCredParams`, `timeout`, `attestationFormats`, `residentKey` and `requireResidentKey` are ignored. Security-key requests use `pubKeyCredParams` and `residentKey`. The `appid` extension (a U2F AppID URL string) is passed through on Android and accepted but ignored on iOS/macOS, because Apple only allows it for web browsers. `clientExtensionResults.credProps` is always null. |
 | **macOS**   | 13.0+          | Same as iOS. `excludeCredentials` 13.5+, Large Blob 14.0+, PRF 15.0+. |
 | **Android** | API 28+ (9.0)  | Credential Manager (`androidx.credentials` 1.6.0). WebAuthn JSON fields are forwarded to the provider as sent; `credProps.rk` is reported as false when the provider omits it. Library minSdk is 23; passkeys require Google Play services on Android 9+. The Android module compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain (example built with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20); apps need JDK 17+ and Flutter 3.44+. |
+| **Web** | Browser with WebAuthn, on https or `localhost` | `register` and `authenticate` call `navigator.credentials.create` / `get`. Options use `PublicKeyCredential.parseCreationOptionsFromJSON` / `parseRequestOptionsFromJSON` when the browser has them, with a built-in base64url fallback otherwise; responses use `credential.toJSON()` when present. `getClientCapabilities()` uses the browser's `PublicKeyCredential.getClientCapabilities()` when available and probes individual APIs otherwise. `registerConditionally` runs only when the browser reports `conditionalCreate`. The browser decides hints and `authenticatorAttachment`; `preferImmediatelyAvailableCredentials` is ignored. Works with dart2js and dart2wasm. See the [web guide](./doc/guides/web.md). |
 
 Both Swift Package Manager and CocoaPods are supported on iOS and macOS via the shared `darwin/` package.
 
@@ -103,7 +105,7 @@ flutter pub get
 
 ## 🔧 Domain Verification Setup
 
-⚠️ **Important**: Passkeys require cryptographic proof that your app is tied to a specific web domain. **Domain verification is mandatory.**
+⚠️ **Important**: Passkeys require cryptographic proof that your app is tied to a specific web domain. **Domain verification is mandatory** on iOS, macOS and Android. On web the browser checks `rpId` against the page origin instead; see [Web setup](#web-setup).
 
 ### iOS Setup (Apple App Site Association)
 
@@ -137,6 +139,25 @@ flutter pub get
    }]
    ```
    *(Ensure Response Content-Type is `application/json`)*
+
+---
+
+## Web setup
+
+Flutter web needs no association files. Instead:
+
+- Serve the page over `https`, or from `localhost` during development. Outside a secure context the browser hides WebAuthn, so `register` and `authenticate` fail and `getClientCapabilities()` reports the WebAuthn keys as `false`.
+- `rpId` must be the page's host or a parent domain of it, but not a public suffix (not `com` or `co.uk`). A mismatch fails with `PasskeyErrorType.securityViolation`.
+- The `clientDataJSON.origin` your server sees is `https://<domain>` (or `http://localhost:8080` locally), not the `android:apk-key-hash:` origin used on Android. Allow every origin you ship on your server.
+- Call `register` and `authenticate` from a user gesture such as a button tap. Safari rejects requests without one.
+
+To test locally, use `localhost` as the `rpId`:
+
+```bash
+flutter run -d chrome --web-hostname localhost --web-port 8080
+```
+
+Conditional get / autofill is not supported on web. Windows and Linux remain unsupported. See the [web guide](./doc/guides/web.md) for details.
 
 ---
 
@@ -292,7 +313,7 @@ final blobData = response.clientExtensionResults?.largeBlob?.blob;
 
 ### 6. Check capabilities
 
-`getClientCapabilities()` is best-effort and never shows UI. Each key is `true` when the OS exposes the API, `false` when it definitely does not, and `null` when unknown (the same as a missing key in WebAuthn `getClientCapabilities()`). On Android, keys that depend on the credential provider are `null`.
+`getClientCapabilities()` is best-effort and never shows UI. Each key is `true` when the OS exposes the API, `false` when it definitely does not, and `null` when unknown (the same as a missing key in WebAuthn `getClientCapabilities()`). On Android, keys that depend on the credential provider are `null`. On web the values come from the browser's `PublicKeyCredential.getClientCapabilities()` when it exists, otherwise from probing individual APIs, and keys the browser cannot answer are `null`.
 
 ```dart
 final caps = await FlutterPasskeyService.getClientCapabilities();
@@ -306,7 +327,7 @@ See [Capabilities and security keys](./doc/guides/capabilities-and-security-keys
 
 ### 7. Conditional passkey upgrade
 
-Call `registerConditionally()` right after a successful password sign-in to offer a passkey. It uses the platform authenticator only (`hints` and `authenticatorAttachment` are ignored) and needs iOS 18+ / macOS 15+; below that it throws `platformNotSupported`. On Android it uses Credential Manager `isConditional`.
+Call `registerConditionally()` right after a successful password sign-in to offer a passkey. It uses the platform authenticator only (`hints` and `authenticatorAttachment` are ignored) and needs iOS 18+ / macOS 15+; below that it throws `platformNotSupported`. On Android it uses Credential Manager `isConditional`. On web it runs `navigator.credentials.create` with `mediation: 'conditional'`, and only when the browser reports `conditionalCreate`; otherwise it throws `platformNotSupported`.
 
 ```dart
 try {
@@ -339,7 +360,7 @@ final options = FlutterPasskeyService.createRegistrationOptions(
 );
 ```
 
-On Android, `hints` and `authenticatorAttachment` are forwarded in the request JSON and the credential provider decides.
+On Android, `hints` and `authenticatorAttachment` are forwarded in the request JSON and the credential provider decides. On web they are passed to the browser, which decides which authenticators to offer.
 
 ## 📚 Tutorials & Articles
 
@@ -376,16 +397,16 @@ Facts below were checked against each package's pub.dev page on 2026-10-03. Veri
 | | flutter_passkey_service | [passkeys](https://pub.dev/packages/passkeys) (Corbado) | [local_auth](https://pub.dev/packages/local_auth) |
 |---|---|---|---|
 | Purpose | WebAuthn passkey registration and assertion against your own server | WebAuthn passkey registration and assertion, optional Corbado backend | Device-local biometric prompt only; no server-verifiable credential |
-| Platforms | iOS, macOS, Android | iOS, macOS, Android, Web, Windows | iOS, macOS, Android, Windows |
+| Platforms | iOS, macOS, Android, Web | iOS, macOS, Android, Web, Windows | iOS, macOS, Android, Windows |
 | PRF extension | Yes (iOS 18+, macOS 15+, Android) | Yes (iOS 18+, macOS 15+, Android, Web, Windows) | n/a |
 | largeBlob extension | Yes (iOS 17+, macOS 14+, Android) | Not documented on pub.dev as of 2026-10 | n/a |
 | Server JSON helpers | `createRegistrationOptionsFromJson` / `createAuthenticationOptionsFromJson` | Typed request objects | n/a |
 | Platform channel | Pigeon (generated, type-safe) | Federated plugin | Federated plugin |
 | Security keys | Yes on iOS / macOS (see [guide](./doc/guides/capabilities-and-security-keys.md)); Android via the provider | Not documented on pub.dev as of 2026-10 | n/a |
-| Conditional create | Yes (iOS 18+, macOS 15+, Android) | Not documented on pub.dev as of 2026-10 | n/a |
+| Conditional create | Yes (iOS 18+, macOS 15+, Android, browsers that report `conditionalCreate`) | Not documented on pub.dev as of 2026-10 | n/a |
 | License | MIT | BSD-3-Clause | BSD-3-Clause |
 
-Choose **flutter_passkey_service** when you want a small, backend-agnostic mobile and desktop passkey client with PRF and largeBlob. Choose **passkeys** when you also need web or Windows. Use **local_auth** only for gating UI behind a biometric check, since it produces nothing a server can verify.
+Choose **flutter_passkey_service** when you want a small, backend-agnostic passkey client for iOS, macOS, Android and web with PRF and largeBlob. Choose **passkeys** when you also need Windows. Use **local_auth** only for gating UI behind a biometric check, since it produces nothing a server can verify.
 
 ## FAQ
 
@@ -396,10 +417,10 @@ A passkey is a FIDO2 / WebAuthn credential: a public-private key pair created by
 Yes. It exchanges standard WebAuthn JSON (`PublicKeyCredentialCreationOptionsJSON` / `PublicKeyCredentialRequestOptionsJSON`) and returns the standard credential response fields. Any relying-party library can verify the result. See the [server integration guide](./doc/guides/server-integration.md).
 
 **Which OS versions are required?**
-iOS 16.0, macOS 13.0 and Android 9 (API 28) with Google Play services. The Android library compiles for minSdk 23 but Credential Manager passkeys need API 28+. Building the Android side needs JDK 17+ and Flutter 3.44+ (the module targets AGP 9 / Kotlin 2.4; the example builds with Gradle 9.5). PRF needs iOS 18 / macOS 15; largeBlob needs iOS 17 / macOS 14.
+iOS 16.0, macOS 13.0 and Android 9 (API 28) with Google Play services. On web, a browser with WebAuthn support in a secure context. The Android library compiles for minSdk 23 but Credential Manager passkeys need API 28+. Building the Android side needs JDK 17+ and Flutter 3.44+ (the module targets AGP 9 / Kotlin 2.4; the example builds with Gradle 9.5). PRF needs iOS 18 / macOS 15; largeBlob needs iOS 17 / macOS 14.
 
 **Does it support Flutter web, Windows or Linux?**
-No. This plugin covers iOS, macOS and Android only. For web, use the browser WebAuthn API directly or a package that wraps it.
+Flutter web is supported: the same `register` and `authenticate` calls run `navigator.credentials.create` / `get` in the browser. The page must be served over https or `localhost`, and no AASA or assetlinks files are needed. See [Web setup](#web-setup) and the [web guide](./doc/guides/web.md). Windows and Linux are not supported.
 
 **Do passkeys sync between a user's devices?**
 Yes, through the platform provider: iCloud Keychain on Apple devices and Google Password Manager on Android. Cross-ecosystem sign-in uses the hybrid (QR code) flow that the OS presents automatically.
@@ -417,10 +438,10 @@ Register with `enablePrf: true`, then authenticate with `prfEval: {'first': base
 Yes, up to about 1 KB with the largeBlob extension. Register with `enableLargeBlob: true`, then authenticate with `largeBlobWrite: bytes` or `largeBlobRead: true`. See the [largeBlob guide](./large_blob_article.md).
 
 **Does it support hardware security keys?**
-Yes. On iOS and macOS, set `authenticatorAttachment: 'cross-platform'` or pass `hints` (such as `'security-key'`) and the plugin also requests a security key. With neither, only platform passkeys are offered. On Android the request JSON is forwarded and the provider decides. See [Security keys](#8-security-keys).
+Yes. On iOS and macOS, set `authenticatorAttachment: 'cross-platform'` or pass `hints` (such as `'security-key'`) and the plugin also requests a security key. With neither, only platform passkeys are offered. On Android the request JSON is forwarded and the provider decides; on web the browser decides. See [Security keys](#8-security-keys).
 
 **Does it support conditional UI (passkey autofill)?**
-Conditional create, yes: `registerConditionally()` upgrades a password sign-in to a passkey (iOS 18+ / macOS 15+ / Android). Conditional get (autofill in a text field) is not supported yet.
+Conditional create, yes: `registerConditionally()` upgrades a password sign-in to a passkey (iOS 18+ / macOS 15+ / Android / browsers that report `conditionalCreate`). Conditional get (autofill in a text field) is not supported yet.
 
 **How is this different from local_auth?**
 `local_auth` shows a biometric prompt and returns a boolean; nothing is sent to a server. `flutter_passkey_service` produces a signed WebAuthn assertion that your server verifies, so it replaces the password rather than guarding the UI.
@@ -433,7 +454,8 @@ Conditional create, yes: `registerConditionally()` upgrades a password sign-in t
 - [Error reference](./doc/guides/error-reference.md): every `PasskeyErrorType` value, which platform raises it, and what to do.
 - [Server integration](./doc/guides/server-integration.md): JSON shapes, base64url rules, user handle and origin handling.
 - [Capabilities and security keys](./doc/guides/capabilities-and-security-keys.md): `getClientCapabilities()` per platform, the conditional upgrade flow, security-key and `hints` rules.
-- [Troubleshooting](./doc/guides/troubleshooting.md): domain association, "no credentials", emulators, macOS entitlements.
+- [Flutter web](./doc/guides/web.md): setup, `rpId` and origin rules, option conversion, capabilities, conditional create, error mapping and limitations.
+- [Troubleshooting](./doc/guides/troubleshooting.md): domain association, "no credentials", emulators, macOS entitlements, web.
 - [Deriving a Key Encryption Key with PRF](./kek_feature_article.md) and [storing data with largeBlob](./large_blob_article.md).
 - [API reference on pub.dev](https://pub.dev/documentation/flutter_passkey_service/latest/).
 
@@ -441,7 +463,7 @@ Conditional create, yes: `registerConditionally()` upgrades a password sign-in t
 
 - **Server-Side Verification**: This plugin only handles the client-side component of WebAuthn. You MUST securely verify the cryptographic signatures on your backend.
 - **Challenge Generation**: Challenges must be generated server-side using cryptographically secure random number generators to prevent replay attacks.
-- **HTTPS**: Apple and Google require your associated domain to be served over secure HTTPS.
+- **HTTPS**: Apple and Google require your associated domain to be served over secure HTTPS. Browsers expose WebAuthn only in a secure context (https or `localhost`).
 - **Verification Result**: Always use `clientDataJSON`, `authenticatorData`, and `signature` to securely verify the passkey login or credential registration.
 
 ## 🤝 Contributing & Support
@@ -498,10 +520,10 @@ try {
 
 | `errorType` | Platforms | When it happens | Recommended handling |
 |---|---|---|---|
-| `userCancelled` | iOS, macOS, Android | The user dismissed the passkey sheet, pressed cancel, or the Android flow timed out while waiting for the user. | Silent return to the previous screen. Not an error to show. |
+| `userCancelled` | iOS, macOS, Android, web | The user dismissed the passkey sheet, pressed cancel, or the Android flow timed out while waiting for the user. On web, `NotAllowedError` also covers a timeout, no matching passkey, and a page without focus or user activation. | Silent return to the previous screen. Not an error to show. |
 | `noCredentialsAvailable` | iOS, macOS, Android | Authentication was requested but no passkey exists for this `rpId` on the device or in the synced keychain. On iOS this is also returned when `preferImmediatelyAvailableCredentials` is true and no local passkey exists. | Offer registration or a fallback sign-in method. |
 | `domainNotAssociated` | iOS, macOS | The app is not associated with `rpId`. Apple could not fetch or validate `/.well-known/apple-app-site-association`, or the Associated Domains capability is missing. | Configuration bug. See the troubleshooting guide. |
-| `excludeCredentialsMatch` | iOS 16+, macOS 13.5+, Android | Registration was called with `excludeCredentials` that matches a passkey already on the device. | Tell the user a passkey already exists and switch to authentication. |
+| `excludeCredentialsMatch` | iOS 16+, macOS 13.5+, Android, web | Registration was called with `excludeCredentials` that matches a passkey already on the device. | Tell the user a passkey already exists and switch to authentication. |
 | `userTimeout` | Android | The Credential Manager flow raised a WebAuthn `TimeoutError`. | Allow the user to retry. |
 | `userOptedOut` | Android | The user opted out of passkeys in the provider (`OptOutError`). | Offer another sign-in method. |
 
@@ -509,15 +531,15 @@ try {
 
 | `errorType` | Category | Platforms | Source |
 |---|---|---|---|
-| `invalidParameters` | Input validation | Android | `IllegalArgumentException` while building the request. |
+| `invalidParameters` | Input validation | Android, web | Android: `IllegalArgumentException` while building the request. Web: `TypeError` or `EncodingError` from the browser's JSON parse helpers or `navigator.credentials`. |
 | `missingRequiredField` | Input validation | reserved | Not raised by 0.1.0. |
 | `invalidFormat` | Input validation | iOS, macOS, Android | Android: WebAuthn `DataError`, `InvalidCharacterError` or `SyntaxError`. iOS/macOS: `user.id` could not be base64url-decoded or decoded to zero bytes, or `prf.eval.first` is missing or not base64url. |
 | `decodingChallenge` | Input validation | iOS, macOS | The `challenge` string is not valid base64url. |
-| `userCancelled` | User interaction | iOS, macOS, Android | See table above. |
+| `userCancelled` | User interaction | iOS, macOS, Android, web | See table above. |
 | `userTimeout` | User interaction | Android | WebAuthn `TimeoutError`. |
 | `userOptedOut` | User interaction | Android | WebAuthn `OptOutError`. |
 | `insufficientPermissions` | Permission | Android | `SecurityException` from Credential Manager. |
-| `securityViolation` | Permission | Android | WebAuthn `SecurityError`, typically an `rpId` that does not match `assetlinks.json`. |
+| `securityViolation` | Permission | Android, web | WebAuthn `SecurityError`, typically an `rpId` that does not match `assetlinks.json` (Android) or the page origin (web). |
 | `notAllowed` | Permission | Android | WebAuthn `NotAllowedError`. Common causes: `rpId` mismatch, missing user verification, request made without a foreground Activity. |
 | `domainNotAssociated` | Permission | iOS, macOS | See table above. |
 | `noCredentialsAvailable` | Credential | iOS, macOS, Android | See table above. |
@@ -527,15 +549,15 @@ try {
 | `invalidResponse` | Credential | iOS, macOS, Android | iOS/macOS: `ASAuthorizationError.invalidResponse`. Android: the provider's response JSON lacks a required field; `details` names it. |
 | `notHandled` | Credential | iOS, macOS | `ASAuthorizationError.notHandled` or `.notInteractive` (the request could not be shown). |
 | `failed` | Credential | iOS, macOS | `ASAuthorizationError.failed` with no recognized domain-association text. |
-| `platformNotSupported` | Platform | iOS, macOS | The OS is too old or the API does not exist on the platform; for example `registerConditionally` below iOS 18 / macOS 15. The deployment targets (iOS 16, macOS 13) stop the app installing on older OS versions, and extensions above the OS floor (largeBlob, PRF) are silently ignored rather than rejected. |
-| `operationNotSupported` | Platform | iOS, macOS, Android | iOS/macOS: a `register` or `authenticate` call is still in progress; wait for it to finish. Android: WebAuthn `NotSupportedError`. The API exists but rejected this specific request. |
-| `conditionalCreateNotPerformed` | Platform | iOS 18+, macOS 15+, Android | `registerConditionally` ended without showing UI, or was replaced by a later `register`, `authenticate` or `registerConditionally`. Ignore it and retry on the next sign-in. |
+| `platformNotSupported` | Platform | iOS, macOS, web | Web: an insecure context or missing `PublicKeyCredential`, and `registerConditionally` when `conditionalCreate` is not `true`. iOS/macOS: The OS is too old or the API does not exist on the platform; for example `registerConditionally` below iOS 18 / macOS 15. The deployment targets (iOS 16, macOS 13) stop the app installing on older OS versions, and extensions above the OS floor (largeBlob, PRF) are silently ignored rather than rejected. |
+| `operationNotSupported` | Platform | iOS, macOS, Android, web | Web: `NotSupportedError`. iOS/macOS: a `register` or `authenticate` call is still in progress; wait for it to finish. Android: WebAuthn `NotSupportedError`. The API exists but rejected this specific request. |
+| `conditionalCreateNotPerformed` | Platform | iOS 18+, macOS 15+, Android, web | `registerConditionally` ended without showing UI, or was replaced by a later `register`, `authenticate` or `registerConditionally`. Ignore it and retry on the next sign-in. |
 | `systemError` | Platform | iOS, macOS, Android | iOS/macOS: no key window was available to present the passkey sheet (call after the first frame is rendered). Android: WebAuthn `QuotaExceededError`. |
 | `networkError` | Platform | Android | WebAuthn `NetworkError`. Credential Manager may need network access to validate `assetlinks.json`. |
 | `domError` | WebAuthn | Android | Any other WebAuthn DOM error (`ConstraintError`, `EncodingError`, `InvalidStateError` during authentication, `OperationError`, and so on). Read `details` for the original message. |
-| `webauthnError` | WebAuthn | reserved | Not raised by 0.1.0. |
+| `webauthnError` | WebAuthn | web | Any DOMException on web not listed in the Web table, and `InvalidStateError` during `authenticate`. Not raised on mobile. |
 | `attestationError` | WebAuthn | reserved | Not raised by 0.1.0. |
-| `excludeCredentialsMatch` | WebAuthn | iOS, macOS, Android | Android `InvalidStateError` during registration; iOS 18+/macOS 15+ `ASAuthorizationError.matchedExcludedCredential`; iOS 16-17 `WKErrorDomain` code 8. |
+| `excludeCredentialsMatch` | WebAuthn | iOS, macOS, Android, web | Web: `InvalidStateError` during registration. Android `InvalidStateError` during registration; iOS 18+/macOS 15+ `ASAuthorizationError.matchedExcludedCredential`; iOS 16-17 `WKErrorDomain` code 8. |
 | `unexpectedAuthorizationResponse` | iOS specific | iOS, macOS | The system returned a credential type the plugin did not request. |
 | `wkErrorDomain` | iOS specific | iOS, macOS | An `NSError` outside `ASAuthorizationError` that the plugin does not classify. `details` holds the domain and code. |
 | `unknownError` | Unknown | iOS, macOS, Android | `ASAuthorizationError.unknown`, Android `CreateCredentialUnknownException`, or WebAuthn `UnknownError`. |
@@ -545,6 +567,22 @@ try {
 
 - `platformNotSupported`: the OS is too old, or the API does not exist on this platform. Retrying will not help until the OS changes. Check `getClientCapabilities()` first.
 - `operationNotSupported`: the API exists but rejected this specific request, for example a concurrent modal request. The same call may succeed later or with different input.
+
+## Web
+
+On Flutter web, DOMException names map as follows. `message` is the browser's text and `details` is the DOMException name.
+
+| DOMException | `errorType` |
+|---|---|
+| `NotAllowedError`, `AbortError` | `userCancelled`; `conditionalCreateNotPerformed` for a conditional create |
+| `InvalidStateError` during `register` | `excludeCredentialsMatch` |
+| `InvalidStateError` during `authenticate` | `webauthnError` |
+| `SecurityError` | `securityViolation` (the `rpId` does not match the page) |
+| `NotSupportedError` | `operationNotSupported` |
+| `TypeError`, `EncodingError` | `invalidParameters` |
+| anything else | `webauthnError` |
+
+`registerConditionally` throws `platformNotSupported` when the browser does not report `conditionalCreate`. `noCredentialsAvailable` is not raised on web, because browsers report a missing passkey as `NotAllowedError`. See the [web guide](./web.md).
 
 ## Platform notes
 
@@ -573,22 +611,24 @@ print(caps.conditionalCreate); // true, false or null
 
 Keys: `passkeyPlatformAuthenticator`, `securityKey`, `hybridTransport`, `conditionalCreate`, `conditionalGet`, `prf`, `largeBlob`, `signalUnknownCredential`, `signalAllAcceptedCredentials`, `signalCurrentUserDetails`, `passwordSignIn`, `passwordSave`.
 
-| Key | iOS | macOS | Android (API 28+) |
-|---|---|---|---|
-| `passkeyPlatformAuthenticator` | true (16+) | true (13+) | true |
-| `securityKey` | true, except on the simulator | true (13+) | null |
-| `hybridTransport` | true (16+) | true (13+) | null |
-| `conditionalCreate` | true on 18+ | true on 15+ | null |
-| `conditionalGet` | false | false | false |
-| `prf` | true on 18+ | true on 15+ | null |
-| `largeBlob` | true on 17+ | true on 14+ | null |
-| `signalUnknownCredential`, `signalAllAcceptedCredentials`, `signalCurrentUserDetails` | true on 26.0+ | true on 26.0+ | null |
-| `passwordSignIn` | true (16+) | true (13+) | true |
-| `passwordSave` | true on 26.2+ | false | true |
+| Key | iOS | macOS | Android (API 28+) | Web |
+|---|---|---|---|---|
+| `passkeyPlatformAuthenticator` | true (16+) | true (13+) | true | from the browser |
+| `securityKey` | true, except on the simulator | true (13+) | null | null (false in an insecure context) |
+| `hybridTransport` | true (16+) | true (13+) | null | from the browser, else null |
+| `conditionalCreate` | true on 18+ | true on 15+ | null | from the browser, else null |
+| `conditionalGet` | false | false | false | from the browser; the plugin does not support autofill |
+| `prf` | true on 18+ | true on 15+ | null | from the browser, else null |
+| `largeBlob` | true on 17+ | true on 14+ | null | from the browser, else null |
+| `signalUnknownCredential`, `signalAllAcceptedCredentials`, `signalCurrentUserDetails` | true on 26.0+ | true on 26.0+ | null | from the browser, else whether the static exists |
+| `passwordSignIn` | true (16+) | true (13+) | true | false |
+| `passwordSave` | true on 26.2+ | false | true | false |
 
 Below the listed version the value is `false`. Android computes the result from the SDK level; keys marked null depend on the credential provider.
 
 macOS floors: 13 base, 14 largeBlob, 15 prf and conditionalCreate, 26.0 signal.
+
+Web: the values come from `PublicKeyCredential.getClientCapabilities()` (Safari 17.4, Chrome 133, Firefox 135). Without it the plugin probes `isUserVerifyingPlatformAuthenticatorAvailable`, `isConditionalMediationAvailable` and the signal statics, and every other key is `null`. With no `PublicKeyCredential` (insecure context) the WebAuthn keys are `false`. See the [web guide](./web.md).
 
 ## Conditional passkey upgrade
 
@@ -606,6 +646,7 @@ try {
 - It uses the platform authenticator only. `hints` and `authenticatorAttachment` are ignored.
 - It needs iOS 18 or macOS 15. Below that it throws `platformNotSupported`.
 - On Android it uses Credential Manager `isConditional`.
+- On web it runs `create({mediation: 'conditional'})` only when the browser reports `conditionalCreate == true`; otherwise it throws `platformNotSupported`.
 - If a modal `register` or `authenticate` starts while it is pending, the pending request completes with `conditionalCreateNotPerformed`. A second `registerConditionally` replaces the first the same way.
 
 ## Security keys and hints
@@ -630,6 +671,7 @@ Other rules:
 - PRF and largeBlob are not applied to security keys on Apple.
 - Behaviour change: servers that already send `authenticatorAttachment: 'cross-platform'` now also show the security-key option to Apple users.
 - On Android, `hints` and `authenticatorAttachment` are forwarded in the request JSON and the credential provider decides.
+- On web, both are passed to the browser, which decides what to offer; security keys work as far as the browser allows.
 
 ## Related
 
@@ -756,8 +798,8 @@ Fields on `GetPasskeyAuthenticationResponseData` to send back:
 - **`user.id` is base64url of the user handle bytes.** Since 0.1.0 iOS and macOS decode it exactly as Android does. A raw string such as `user-123` happens to be valid base64 and decodes to unintended bytes, so always encode on the server: `base64url(utf8("user-123"))` is `dXNlci0xMjM`.
 - **`userHandle` in the assertion is the same bytes, base64url-encoded.** Passkeys registered on iOS/macOS with plugin versions before 0.1.0 carry the UTF-8 bytes of the raw string instead; accept both forms during migration or re-register those users.
 - **`challenge`** must be at least 16 random bytes generated server-side per request and must be consumed exactly once.
-- **`rpId`** must equal the domain in your `apple-app-site-association` and `assetlinks.json` files. Subdomains of the registrable domain are allowed by WebAuthn, but the association files must live on the `rpId` host.
-- **Origin.** On iOS/macOS the `clientDataJSON.origin` is `https://<rpId>`. On Android it is `android:apk-key-hash:<base64url-sha256-of-signing-cert>`. Configure your server's expected origins accordingly; most libraries accept a list.
+- **`rpId`** must equal the domain in your `apple-app-site-association` and `assetlinks.json` files. On web, `rpId` must be the page's host or a parent domain of it, but not a public suffix (not `com` or `co.uk`), and no association files are used. Subdomains of the registrable domain are allowed by WebAuthn, but the association files must live on the `rpId` host.
+- **Origin.** On iOS/macOS the `clientDataJSON.origin` is `https://<rpId>`. On Android it is `android:apk-key-hash:<base64url-sha256-of-signing-cert>`. On Flutter web it is the page origin: `https://<domain>`, or `http://localhost:8080` (or whichever port you use) in local testing. Configure your server's expected origins accordingly, and allow both the web origin and the `android:apk-key-hash:` origin if you ship both; most libraries accept a list.
 
 ## Defaults the plugin does and does not add
 
@@ -813,6 +855,15 @@ The server sent `excludeCredentials` containing a credential that is already on 
 
 Since 0.1.0 iOS and macOS decode `user.id` as base64url bytes. Encode the user handle on the server (for example `dXNlci0xMjM` for `user-123`). The error is raised only when the string cannot be decoded at all or decodes to zero bytes.
 
+## Web: passkeys do not work in the browser
+
+- **Insecure context.** WebAuthn is hidden on pages that are not https or `localhost`. `register` and `authenticate` fail, and `getClientCapabilities()` reports the WebAuthn keys as `false`. Serve the app over https, or use `flutter run -d chrome --web-hostname localhost --web-port 8080`.
+- **`securityViolation`.** The browser raised `SecurityError`: `rpId` is not the page's host or a parent domain of it, but not a public suffix (not `com` or `co.uk`). Use `localhost` when testing locally.
+- **`userCancelled` although the user did nothing.** Browsers raise `NotAllowedError` when the user dismisses the dialog, the request times out, no matching passkey exists, or the page lacks focus or user activation. Call the plugin directly from a button tap and keep the tab focused.
+- **Safari requires a user gesture.** Call `register` and `authenticate` straight from the tap handler; do not await network calls first. Fetch the options before showing the button.
+- **`platformNotSupported` from `registerConditionally`.** The browser does not report `conditionalCreate`. Check `getClientCapabilities()` first.
+- See the [web guide](./web.md).
+
 ## PRF results are null
 
 - PRF needs iOS 18 / macOS 15 or a modern Android provider. On older OS versions `clientExtensionResults.prf` is null even when `enablePrf: true` was sent.
@@ -842,6 +893,124 @@ Open an issue at https://github.com/minhtri1401/flutter_passkey_service/issues w
 
 <!-- ===== END doc/guides/troubleshooting.md ===== -->
 
+<!-- ===== BEGIN doc/guides/web.md ===== -->
+
+# Flutter web support for flutter_passkey_service
+
+Last updated: 2026-12-22 (plugin version 0.1.0, features in Unreleased)
+
+This guide covers running `flutter_passkey_service` in a Flutter web app: setup, `rpId` and origin rules, how options and responses are converted, capabilities, conditional create, error mapping and limitations. The Dart API and the Pigeon data types are the same as on mobile.
+
+## What works
+
+- `register` and `authenticate` call `navigator.credentials.create` and `navigator.credentials.get`.
+- `getClientCapabilities()` reports what the browser exposes.
+- `registerConditionally()` runs a conditional create when the browser supports it.
+- Errors are thrown as `PasskeyException` with a typed `PasskeyErrorType`.
+- Both dart2js and dart2wasm builds work (`flutter build web --wasm`).
+
+Not supported: conditional get / passkey autofill (Flutter's text input element does not carry `autocomplete="username webauthn"`), Windows and Linux.
+
+## Setup
+
+No association files are needed on web: skip `apple-app-site-association` and `assetlinks.json`. Instead:
+
+1. Serve the app over `https`, or from `localhost` during development. WebAuthn is available only in a secure context.
+2. Set `rpId` to the page's host or a parent domain of it, but not a public suffix (not `com` or `co.uk`). For `https://app.example.com`, both `app.example.com` and `example.com` are valid.
+3. Call `register` and `authenticate` directly from a user gesture such as a button tap. Do not put an `await` on network calls between the tap and the plugin call, because Safari rejects requests that lose user activation. Fetch the options from your server first, then show a button that triggers the passkey call.
+
+## Local testing
+
+Use `localhost` as the `rpId`:
+
+```bash
+flutter run -d chrome --web-hostname localhost --web-port 8080
+```
+
+```dart
+final options = FlutterPasskeyService.createAuthenticationOptions(
+  challenge: serverChallenge,
+  rpId: 'localhost',
+);
+```
+
+The example app defaults its `rpId` to the page host on web, so it works on `localhost` without edits.
+
+## Origin on the server
+
+The `clientDataJSON.origin` your server receives on web is `https://<domain>`, or `http://localhost:8080` in local testing. It is not the `android:apk-key-hash:<hash>` origin that Android reports. If one backend serves several clients, configure it to accept every origin you ship. See the [server integration guide](./server-integration.md).
+
+## How options and responses are converted
+
+The plugin accepts the same `RegisterGenerateOptionData` and `AuthGenerateOptionResponseData` as on mobile.
+
+- Options: when the browser provides `PublicKeyCredential.parseCreationOptionsFromJSON` and `parseRequestOptionsFromJSON`, the plugin builds the WebAuthn JSON and hands it to them. When either is missing, a built-in converter decodes the base64url fields (`challenge`, `user.id`, credential IDs) into the binary types `navigator.credentials` expects.
+- Responses: when the credential has `toJSON()`, the plugin uses it. Otherwise it builds the same JSON shape manually from the credential's fields.
+
+The result is the same response objects you get on mobile, so the server-side verification code does not change.
+
+## Client capabilities
+
+`getClientCapabilities()` uses `PublicKeyCredential.getClientCapabilities()` when the browser has it. That method is available in Safari 17.4, Chrome 133 and Firefox 135. Without it, the plugin probes `isUserVerifyingPlatformAuthenticatorAvailable`, `isConditionalMediationAvailable` and the presence of the signal statics.
+
+- Keys the browser cannot answer are `null`.
+- `passwordSignIn` and `passwordSave` are always `false`.
+- With no `PublicKeyCredential` (for example in an insecure context), the WebAuthn keys are `false`.
+- `securityKey` is `null` whenever the browser is reachable (both through `getClientCapabilities()` and the fallback probe). With no `PublicKeyCredential` (insecure context), every WebAuthn key including `securityKey` is `false`.
+
+Check `conditionalCreate` before calling `registerConditionally()` if you want to avoid the `platformNotSupported` error.
+
+## Conditional create
+
+`registerConditionally(options)` runs `create({mediation: 'conditional'})` only when the browser reports `conditionalCreate == true`. Otherwise it throws `platformNotSupported`, because browsers that do not know the option would show a modal prompt instead.
+
+A modal `register` or `authenticate` call, or a second `registerConditionally`, aborts a pending conditional request. The aborted call fails with `conditionalCreateNotPerformed`; ignore it and retry on the next sign-in.
+
+## Hints and security keys
+
+The browser decides which authenticators to show. `hints` and `authenticatorAttachment` are passed through in the options and the browser applies them as it supports them, so security keys work as far as the browser allows. `preferImmediatelyAvailableCredentials` has no web equivalent and is ignored.
+
+## Error mapping
+
+| DOMException name | `PasskeyErrorType` |
+|---|---|
+| `NotAllowedError`, `AbortError` | `userCancelled` (`conditionalCreateNotPerformed` for a conditional create) |
+| `InvalidStateError` during `register` | `excludeCredentialsMatch` |
+| `SecurityError` | `securityViolation` |
+| `NotSupportedError` | `operationNotSupported` |
+| `TypeError`, `EncodingError` | `invalidParameters` |
+| anything else, including `InvalidStateError` during `authenticate` | `webauthnError` |
+
+`message` keeps the browser's text and `details` holds the DOMException name. Browsers use `NotAllowedError` for several situations: the user dismissed the dialog, the request timed out, no matching passkey exists, or the page had no focus or user activation. The plugin cannot tell them apart, so `noCredentialsAvailable` is not raised on web.
+
+## Limitations
+
+- No conditional get / autofill.
+- `preferImmediatelyAvailableCredentials` is ignored.
+- Hints and attachment are applied by the browser, not the plugin.
+- Windows and Linux desktop builds are not supported.
+
+## What to test
+
+In Chrome and Safari, on `localhost` and on your https domain:
+
+1. Register a passkey, then sign in with it, from a button tap.
+2. Dismiss the dialog and confirm your app handles `userCancelled`.
+3. Register twice with `excludeCredentials` set and confirm `excludeCredentialsMatch`.
+4. Use a wrong `rpId` and confirm `securityViolation`.
+5. Call `getClientCapabilities()` and compare `conditionalCreate` with what the browser documents.
+6. If you use `registerConditionally`, confirm it throws `platformNotSupported` in a browser that does not report `conditionalCreate`.
+7. In Safari, confirm a passkey call made after a long `await` (user activation lost) fails, and one made straight from the tap works.
+
+## Related
+
+- [Capabilities and security keys](./capabilities-and-security-keys.md)
+- [Error reference](./error-reference.md)
+- [Server integration](./server-integration.md)
+- [Troubleshooting](./troubleshooting.md)
+
+<!-- ===== END doc/guides/web.md ===== -->
+
 <!-- ===== BEGIN CHANGELOG.md ===== -->
 
 # Changelog
@@ -861,6 +1030,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Possible break:** `PasskeyErrorType.conditionalCreateNotPerformed` is a new enum case. Exhaustive `switch` statements over `PasskeyErrorType` without a `default` branch will stop compiling. Later changes may add more cases to this list.
 
 ### Added
+- Flutter Web support. `register`, `authenticate`, `getClientCapabilities()` and `registerConditionally()` run on `navigator.credentials` with the same Dart API and `PasskeyException` errors as mobile; options and responses use the browser's JSON helpers when present with a built-in fallback, and conditional create runs only when the browser reports `conditionalCreate`. Needs a secure context (https or `localhost`); conditional get / autofill is not supported. Works with dart2js and dart2wasm. New guide `doc/guides/web.md`.
 - `FlutterPasskeyService.getClientCapabilities()` returns a `ClientCapabilities` with 12 best-effort `bool?` keys (`true` supported, `false` not, `null` unknown).
 - `FlutterPasskeyService.registerConditionally(options)` for an opportunistic passkey upgrade after a password sign-in. It can fail without UI with the new `PasskeyErrorType.conditionalCreateNotPerformed`; ignore it and retry on the next sign-in. Needs iOS 18 / macOS 15; uses Credential Manager `isConditional` on Android.
 - `hints` parameter on `createRegistrationOptions` and `createAuthenticationOptions`.

@@ -28,10 +28,10 @@ try {
 
 | `errorType` | Platforms | When it happens | Recommended handling |
 |---|---|---|---|
-| `userCancelled` | iOS, macOS, Android | The user dismissed the passkey sheet, pressed cancel, or the Android flow timed out while waiting for the user. | Silent return to the previous screen. Not an error to show. |
+| `userCancelled` | iOS, macOS, Android, web | The user dismissed the passkey sheet, pressed cancel, or the Android flow timed out while waiting for the user. On web, `NotAllowedError` also covers a timeout, no matching passkey, and a page without focus or user activation. | Silent return to the previous screen. Not an error to show. |
 | `noCredentialsAvailable` | iOS, macOS, Android | Authentication was requested but no passkey exists for this `rpId` on the device or in the synced keychain. On iOS this is also returned when `preferImmediatelyAvailableCredentials` is true and no local passkey exists. | Offer registration or a fallback sign-in method. |
 | `domainNotAssociated` | iOS, macOS | The app is not associated with `rpId`. Apple could not fetch or validate `/.well-known/apple-app-site-association`, or the Associated Domains capability is missing. | Configuration bug. See the troubleshooting guide. |
-| `excludeCredentialsMatch` | iOS 16+, macOS 13.5+, Android | Registration was called with `excludeCredentials` that matches a passkey already on the device. | Tell the user a passkey already exists and switch to authentication. |
+| `excludeCredentialsMatch` | iOS 16+, macOS 13.5+, Android, web | Registration was called with `excludeCredentials` that matches a passkey already on the device. | Tell the user a passkey already exists and switch to authentication. |
 | `userTimeout` | Android | The Credential Manager flow raised a WebAuthn `TimeoutError`. | Allow the user to retry. |
 | `userOptedOut` | Android | The user opted out of passkeys in the provider (`OptOutError`). | Offer another sign-in method. |
 
@@ -39,15 +39,15 @@ try {
 
 | `errorType` | Category | Platforms | Source |
 |---|---|---|---|
-| `invalidParameters` | Input validation | Android | `IllegalArgumentException` while building the request. |
+| `invalidParameters` | Input validation | Android, web | Android: `IllegalArgumentException` while building the request. Web: `TypeError` or `EncodingError` from the browser's JSON parse helpers or `navigator.credentials`. |
 | `missingRequiredField` | Input validation | reserved | Not raised by 0.1.0. |
 | `invalidFormat` | Input validation | iOS, macOS, Android | Android: WebAuthn `DataError`, `InvalidCharacterError` or `SyntaxError`. iOS/macOS: `user.id` could not be base64url-decoded or decoded to zero bytes, or `prf.eval.first` is missing or not base64url. |
 | `decodingChallenge` | Input validation | iOS, macOS | The `challenge` string is not valid base64url. |
-| `userCancelled` | User interaction | iOS, macOS, Android | See table above. |
+| `userCancelled` | User interaction | iOS, macOS, Android, web | See table above. |
 | `userTimeout` | User interaction | Android | WebAuthn `TimeoutError`. |
 | `userOptedOut` | User interaction | Android | WebAuthn `OptOutError`. |
 | `insufficientPermissions` | Permission | Android | `SecurityException` from Credential Manager. |
-| `securityViolation` | Permission | Android | WebAuthn `SecurityError`, typically an `rpId` that does not match `assetlinks.json`. |
+| `securityViolation` | Permission | Android, web | WebAuthn `SecurityError`, typically an `rpId` that does not match `assetlinks.json` (Android) or the page origin (web). |
 | `notAllowed` | Permission | Android | WebAuthn `NotAllowedError`. Common causes: `rpId` mismatch, missing user verification, request made without a foreground Activity. |
 | `domainNotAssociated` | Permission | iOS, macOS | See table above. |
 | `noCredentialsAvailable` | Credential | iOS, macOS, Android | See table above. |
@@ -57,15 +57,15 @@ try {
 | `invalidResponse` | Credential | iOS, macOS, Android | iOS/macOS: `ASAuthorizationError.invalidResponse`. Android: the provider's response JSON lacks a required field; `details` names it. |
 | `notHandled` | Credential | iOS, macOS | `ASAuthorizationError.notHandled` or `.notInteractive` (the request could not be shown). |
 | `failed` | Credential | iOS, macOS | `ASAuthorizationError.failed` with no recognized domain-association text. |
-| `platformNotSupported` | Platform | iOS, macOS | The OS is too old or the API does not exist on the platform; for example `registerConditionally` below iOS 18 / macOS 15. The deployment targets (iOS 16, macOS 13) stop the app installing on older OS versions, and extensions above the OS floor (largeBlob, PRF) are silently ignored rather than rejected. |
-| `operationNotSupported` | Platform | iOS, macOS, Android | iOS/macOS: a `register` or `authenticate` call is still in progress; wait for it to finish. Android: WebAuthn `NotSupportedError`. The API exists but rejected this specific request. |
-| `conditionalCreateNotPerformed` | Platform | iOS 18+, macOS 15+, Android | `registerConditionally` ended without showing UI, or was replaced by a later `register`, `authenticate` or `registerConditionally`. Ignore it and retry on the next sign-in. |
+| `platformNotSupported` | Platform | iOS, macOS, web | Web: an insecure context or missing `PublicKeyCredential`, and `registerConditionally` when `conditionalCreate` is not `true`. iOS/macOS: The OS is too old or the API does not exist on the platform; for example `registerConditionally` below iOS 18 / macOS 15. The deployment targets (iOS 16, macOS 13) stop the app installing on older OS versions, and extensions above the OS floor (largeBlob, PRF) are silently ignored rather than rejected. |
+| `operationNotSupported` | Platform | iOS, macOS, Android, web | Web: `NotSupportedError`. iOS/macOS: a `register` or `authenticate` call is still in progress; wait for it to finish. Android: WebAuthn `NotSupportedError`. The API exists but rejected this specific request. |
+| `conditionalCreateNotPerformed` | Platform | iOS 18+, macOS 15+, Android, web | `registerConditionally` ended without showing UI, or was replaced by a later `register`, `authenticate` or `registerConditionally`. Ignore it and retry on the next sign-in. |
 | `systemError` | Platform | iOS, macOS, Android | iOS/macOS: no key window was available to present the passkey sheet (call after the first frame is rendered). Android: WebAuthn `QuotaExceededError`. |
 | `networkError` | Platform | Android | WebAuthn `NetworkError`. Credential Manager may need network access to validate `assetlinks.json`. |
 | `domError` | WebAuthn | Android | Any other WebAuthn DOM error (`ConstraintError`, `EncodingError`, `InvalidStateError` during authentication, `OperationError`, and so on). Read `details` for the original message. |
-| `webauthnError` | WebAuthn | reserved | Not raised by 0.1.0. |
+| `webauthnError` | WebAuthn | web | Any DOMException on web not listed in the Web table, and `InvalidStateError` during `authenticate`. Not raised on mobile. |
 | `attestationError` | WebAuthn | reserved | Not raised by 0.1.0. |
-| `excludeCredentialsMatch` | WebAuthn | iOS, macOS, Android | Android `InvalidStateError` during registration; iOS 18+/macOS 15+ `ASAuthorizationError.matchedExcludedCredential`; iOS 16-17 `WKErrorDomain` code 8. |
+| `excludeCredentialsMatch` | WebAuthn | iOS, macOS, Android, web | Web: `InvalidStateError` during registration. Android `InvalidStateError` during registration; iOS 18+/macOS 15+ `ASAuthorizationError.matchedExcludedCredential`; iOS 16-17 `WKErrorDomain` code 8. |
 | `unexpectedAuthorizationResponse` | iOS specific | iOS, macOS | The system returned a credential type the plugin did not request. |
 | `wkErrorDomain` | iOS specific | iOS, macOS | An `NSError` outside `ASAuthorizationError` that the plugin does not classify. `details` holds the domain and code. |
 | `unknownError` | Unknown | iOS, macOS, Android | `ASAuthorizationError.unknown`, Android `CreateCredentialUnknownException`, or WebAuthn `UnknownError`. |
@@ -75,6 +75,22 @@ try {
 
 - `platformNotSupported`: the OS is too old, or the API does not exist on this platform. Retrying will not help until the OS changes. Check `getClientCapabilities()` first.
 - `operationNotSupported`: the API exists but rejected this specific request, for example a concurrent modal request. The same call may succeed later or with different input.
+
+## Web
+
+On Flutter web, DOMException names map as follows. `message` is the browser's text and `details` is the DOMException name.
+
+| DOMException | `errorType` |
+|---|---|
+| `NotAllowedError`, `AbortError` | `userCancelled`; `conditionalCreateNotPerformed` for a conditional create |
+| `InvalidStateError` during `register` | `excludeCredentialsMatch` |
+| `InvalidStateError` during `authenticate` | `webauthnError` |
+| `SecurityError` | `securityViolation` (the `rpId` does not match the page) |
+| `NotSupportedError` | `operationNotSupported` |
+| `TypeError`, `EncodingError` | `invalidParameters` |
+| anything else | `webauthnError` |
+
+`registerConditionally` throws `platformNotSupported` when the browser does not report `conditionalCreate`. `noCredentialsAvailable` is not raised on web, because browsers report a missing passkey as `NotAllowedError`. See the [web guide](./web.md).
 
 ## Platform notes
 

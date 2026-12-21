@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Possible break:** `PasskeyErrorType.conditionalCreateNotPerformed` is a new enum case. Exhaustive `switch` statements over `PasskeyErrorType` without a `default` branch will stop compiling. Later changes may add more cases to this list.
 
 ### Added
+- Flutter Web support. `register`, `authenticate`, `getClientCapabilities()` and `registerConditionally()` run on `navigator.credentials` with the same Dart API and `PasskeyException` errors as mobile; options and responses use the browser's JSON helpers when present with a built-in fallback, and conditional create runs only when the browser reports `conditionalCreate`. Needs a secure context (https or `localhost`); conditional get / autofill is not supported. Works with dart2js and dart2wasm. New guide `doc/guides/web.md`.
 - `FlutterPasskeyService.getClientCapabilities()` returns a `ClientCapabilities` with 12 best-effort `bool?` keys (`true` supported, `false` not, `null` unknown).
 - `FlutterPasskeyService.registerConditionally(options)` for an opportunistic passkey upgrade after a password sign-in. It can fail without UI with the new `PasskeyErrorType.conditionalCreateNotPerformed`; ignore it and retry on the next sign-in. Needs iOS 18 / macOS 15; uses Credential Manager `isConditional` on Android.
 - `hints` parameter on `createRegistrationOptions` and `createAuthenticationOptions`.

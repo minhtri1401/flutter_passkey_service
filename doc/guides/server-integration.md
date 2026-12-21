@@ -114,8 +114,8 @@ Fields on `GetPasskeyAuthenticationResponseData` to send back:
 - **`user.id` is base64url of the user handle bytes.** Since 0.1.0 iOS and macOS decode it exactly as Android does. A raw string such as `user-123` happens to be valid base64 and decodes to unintended bytes, so always encode on the server: `base64url(utf8("user-123"))` is `dXNlci0xMjM`.
 - **`userHandle` in the assertion is the same bytes, base64url-encoded.** Passkeys registered on iOS/macOS with plugin versions before 0.1.0 carry the UTF-8 bytes of the raw string instead; accept both forms during migration or re-register those users.
 - **`challenge`** must be at least 16 random bytes generated server-side per request and must be consumed exactly once.
-- **`rpId`** must equal the domain in your `apple-app-site-association` and `assetlinks.json` files. Subdomains of the registrable domain are allowed by WebAuthn, but the association files must live on the `rpId` host.
-- **Origin.** On iOS/macOS the `clientDataJSON.origin` is `https://<rpId>`. On Android it is `android:apk-key-hash:<base64url-sha256-of-signing-cert>`. Configure your server's expected origins accordingly; most libraries accept a list.
+- **`rpId`** must equal the domain in your `apple-app-site-association` and `assetlinks.json` files. On web, `rpId` must be the page's host or a parent domain of it, but not a public suffix (not `com` or `co.uk`), and no association files are used. Subdomains of the registrable domain are allowed by WebAuthn, but the association files must live on the `rpId` host.
+- **Origin.** On iOS/macOS the `clientDataJSON.origin` is `https://<rpId>`. On Android it is `android:apk-key-hash:<base64url-sha256-of-signing-cert>`. On Flutter web it is the page origin: `https://<domain>`, or `http://localhost:8080` (or whichever port you use) in local testing. Configure your server's expected origins accordingly, and allow both the web origin and the `android:apk-key-hash:` origin if you ship both; most libraries accept a list.
 
 ## Defaults the plugin does and does not add
 

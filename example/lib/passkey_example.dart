@@ -1,6 +1,7 @@
 // ignore_for_file: use_key_in_widget_constructors
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_passkey_service/flutter_passkey_service.dart';
 import 'package:flutter_passkey_service/pigeons/messages.g.dart';
@@ -46,12 +47,16 @@ class _PasskeyExampleState extends State<PasskeyExample> {
     }
   }
 
+  /// On web the rpId must match the page host (use `localhost` locally);
+  /// on mobile it is the domain your association files are hosted on.
+  String get _rpId => kIsWeb ? Uri.base.host : 'example.com';
+
   RegisterGenerateOptionData _buildRegistrationOptions() {
     return FlutterPasskeyService.createRegistrationOptions(
       // Get this from your server
       challenge: 'your-server-generated-challenge',
       rpName: 'My App',
-      rpId: 'example.com', // Your domain
+      rpId: _rpId, // Your domain
       userId: 'dXNlci0xMjM', // base64url of the user handle bytes ("user-123")
       username: 'user@example.com',
       displayName: 'John Doe',
@@ -131,7 +136,7 @@ class _PasskeyExampleState extends State<PasskeyExample> {
       final request = FlutterPasskeyService.createAuthenticationOptions(
         challenge:
             'your-server-generated-challenge', // Get this from your server
-        rpId: 'example.com', // Your domain
+        rpId: _rpId, // Your domain
         // allowedCredentialIds: ['cred-id-1'], // Optional: restrict to specific credentials
         hints: _useSecurityKey ? const ['security-key'] : null,
       );
@@ -173,7 +178,7 @@ class _PasskeyExampleState extends State<PasskeyExample> {
       final request = FlutterPasskeyService.createAuthenticationOptionsFromJson(
         {
           "challenge": "your-server-generated-challenge",
-          "rpId": "example.com",
+          "rpId": _rpId,
           "extensions": {
             "prf": {
               "eval": {"first": prfSaltObject},

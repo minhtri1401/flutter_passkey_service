@@ -38,6 +38,15 @@ The server sent `excludeCredentials` containing a credential that is already on 
 
 Since 0.1.0 iOS and macOS decode `user.id` as base64url bytes. Encode the user handle on the server (for example `dXNlci0xMjM` for `user-123`). The error is raised only when the string cannot be decoded at all or decodes to zero bytes.
 
+## Web: passkeys do not work in the browser
+
+- **Insecure context.** WebAuthn is hidden on pages that are not https or `localhost`. `register` and `authenticate` fail, and `getClientCapabilities()` reports the WebAuthn keys as `false`. Serve the app over https, or use `flutter run -d chrome --web-hostname localhost --web-port 8080`.
+- **`securityViolation`.** The browser raised `SecurityError`: `rpId` is not the page's host or a parent domain of it, but not a public suffix (not `com` or `co.uk`). Use `localhost` when testing locally.
+- **`userCancelled` although the user did nothing.** Browsers raise `NotAllowedError` when the user dismisses the dialog, the request times out, no matching passkey exists, or the page lacks focus or user activation. Call the plugin directly from a button tap and keep the tab focused.
+- **Safari requires a user gesture.** Call `register` and `authenticate` straight from the tap handler; do not await network calls first. Fetch the options before showing the button.
+- **`platformNotSupported` from `registerConditionally`.** The browser does not report `conditionalCreate`. Check `getClientCapabilities()` first.
+- See the [web guide](./web.md).
+
 ## PRF results are null
 
 - PRF needs iOS 18 / macOS 15 or a modern Android provider. On older OS versions `clientExtensionResults.prf` is null even when `enablePrf: true` was sent.
