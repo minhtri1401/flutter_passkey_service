@@ -62,6 +62,131 @@ class FlutterPasskeyService {
     );
   }
 
+  /// Tells the credential manager that [credentialId] is unknown to the
+  /// relying party [rpId], so it can hide the credential from the user.
+  ///
+  /// Fire-and-forget hint (WebAuthn Signal API). Success only means the
+  /// request was well-formed, not that anything changed. Ids are base64url.
+  ///
+  /// Platform support: Android via Credential Manager (provider-dependent);
+  /// iOS and macOS 26.0+; web where the browser exposes
+  /// `PublicKeyCredential.signalUnknownCredential`. Elsewhere throws
+  /// `PasskeyErrorType.platformNotSupported`.
+  ///
+  /// Throws [PasskeyException] if the input is invalid.
+  static Future<void> signalUnknownCredential({
+    required String rpId,
+    required String credentialId,
+  }) async {
+    _validateSignalInputs(
+      rpId: rpId,
+      base64UrlFields: {'credentialId': credentialId},
+    );
+    return FlutterPasskeyServicePlatform.instance.signalUnknownCredential(
+      rpId: rpId,
+      credentialId: credentialId,
+    );
+  }
+
+  /// Tells the credential manager every credential that [rpId] still accepts
+  /// for [userId]. Typical use: after the server drops a credential (for
+  /// example during key rotation), pass every credential id the server still
+  /// accepts. An empty list means the user has no passkeys left.
+  ///
+  /// Fire-and-forget hint (WebAuthn Signal API). Success only means the
+  /// request was well-formed, not that anything changed. Ids are base64url.
+  ///
+  /// Platform support: Android via Credential Manager (provider-dependent);
+  /// iOS and macOS 26.0+; web where the browser exposes
+  /// `PublicKeyCredential.signalAllAcceptedCredentials`. Elsewhere throws
+  /// `PasskeyErrorType.platformNotSupported`.
+  ///
+  /// Throws [PasskeyException] if the input is invalid.
+  static Future<void> signalAllAcceptedCredentials({
+    required String rpId,
+    required String userId,
+    required List<String> allAcceptedCredentialIds,
+  }) async {
+    _validateSignalInputs(
+      rpId: rpId,
+      base64UrlFields: {
+        'userId': userId,
+        for (var i = 0; i < allAcceptedCredentialIds.length; i++)
+          'allAcceptedCredentialIds[$i]': allAcceptedCredentialIds[i],
+      },
+    );
+    return FlutterPasskeyServicePlatform.instance.signalAllAcceptedCredentials(
+      rpId: rpId,
+      userId: userId,
+      allAcceptedCredentialIds: allAcceptedCredentialIds,
+    );
+  }
+
+  /// Tells the credential manager the current [name] and [displayName] of
+  /// [userId] at [rpId], so it can update its account label.
+  ///
+  /// On Apple platforms only [name] is used; [displayName] is ignored.
+  ///
+  /// Fire-and-forget hint (WebAuthn Signal API). Success only means the
+  /// request was well-formed, not that anything changed. [userId] is
+  /// base64url. [name] and [displayName] are not validated.
+  ///
+  /// Platform support: Android via Credential Manager (provider-dependent);
+  /// iOS and macOS 26.0+; web where the browser exposes
+  /// `PublicKeyCredential.signalCurrentUserDetails`. Elsewhere throws
+  /// `PasskeyErrorType.platformNotSupported`.
+  ///
+  /// Throws [PasskeyException] if the input is invalid.
+  static Future<void> signalCurrentUserDetails({
+    required String rpId,
+    required String userId,
+    required String name,
+    required String displayName,
+  }) async {
+    _validateSignalInputs(rpId: rpId, base64UrlFields: {'userId': userId});
+    return FlutterPasskeyServicePlatform.instance.signalCurrentUserDetails(
+      rpId: rpId,
+      userId: userId,
+      name: name,
+      displayName: displayName,
+    );
+  }
+
+  /// Validates Signal API inputs before they reach the platform.
+  ///
+  /// [base64UrlFields] maps each field name (also used as the exception
+  /// `details`) to its value, which must be non-empty base64url.
+  static void _validateSignalInputs({
+    required String rpId,
+    required Map<String, String> base64UrlFields,
+  }) {
+    if (rpId.isEmpty) {
+      throw PasskeyException(
+        errorType: PasskeyErrorType.invalidParameters,
+        message: 'rpId must not be empty',
+        details: 'rpId',
+      );
+    }
+    final pattern = RegExp(r'^[A-Za-z0-9_-]+={0,2}$');
+    for (final entry in base64UrlFields.entries) {
+      var valid = pattern.hasMatch(entry.value);
+      if (valid) {
+        try {
+          base64Url.decode(base64Url.normalize(entry.value));
+        } on FormatException {
+          valid = false;
+        }
+      }
+      if (!valid) {
+        throw PasskeyException(
+          errorType: PasskeyErrorType.invalidFormat,
+          message: '${entry.key} must be base64url',
+          details: entry.key,
+        );
+      }
+    }
+  }
+
   /// Helper method to create registration options
   ///
   /// [hints] are WebAuthn hints such as `'security-key'`, `'client-device'`

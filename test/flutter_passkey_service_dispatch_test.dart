@@ -57,7 +57,59 @@ class _FakePlatform extends FlutterPasskeyServicePlatform
     if (error != null) throw error!;
     return conditionalResult;
   }
+
+  int signalCalls = 0;
+  String? unknownRpId;
+  String? unknownCredentialId;
+  String? allRpId;
+  String? allUserId;
+  List<String>? allAcceptedIds;
+  String? detailsRpId;
+  String? detailsUserId;
+  String? detailsName;
+  String? detailsDisplayName;
+
+  @override
+  Future<void> signalUnknownCredential({
+    required String rpId,
+    required String credentialId,
+  }) async {
+    signalCalls++;
+    unknownRpId = rpId;
+    unknownCredentialId = credentialId;
+  }
+
+  @override
+  Future<void> signalAllAcceptedCredentials({
+    required String rpId,
+    required String userId,
+    required List<String> allAcceptedCredentialIds,
+  }) async {
+    signalCalls++;
+    allRpId = rpId;
+    allUserId = userId;
+    allAcceptedIds = allAcceptedCredentialIds;
+  }
+
+  @override
+  Future<void> signalCurrentUserDetails({
+    required String rpId,
+    required String userId,
+    required String name,
+    required String displayName,
+  }) async {
+    signalCalls++;
+    detailsRpId = rpId;
+    detailsUserId = userId;
+    detailsName = name;
+    detailsDisplayName = displayName;
+  }
 }
+
+Matcher _passkeyError(PasskeyErrorType type, String details) =>
+    isA<PasskeyException>()
+        .having((e) => e.errorType, 'errorType', type)
+        .having((e) => e.details, 'details', details);
 
 void main() {
   final original = FlutterPasskeyServicePlatform.instance;
@@ -162,5 +214,109 @@ void main() {
       FlutterPasskeyService.registerConditionally(regOptions),
       throwsA(same(ex)),
     );
+  });
+
+  test('signal statics forward exact arguments to platform', () async {
+    await FlutterPasskeyService.signalUnknownCredential(
+      rpId: 'example.com',
+      credentialId: 'AQID',
+    );
+    expect(fake.unknownRpId, 'example.com');
+    expect(fake.unknownCredentialId, 'AQID');
+
+    await FlutterPasskeyService.signalAllAcceptedCredentials(
+      rpId: 'example.com',
+      userId: 'dXNlcg',
+      allAcceptedCredentialIds: ['AQID', 'BAUG'],
+    );
+    expect(fake.allRpId, 'example.com');
+    expect(fake.allUserId, 'dXNlcg');
+    expect(fake.allAcceptedIds, ['AQID', 'BAUG']);
+
+    await FlutterPasskeyService.signalCurrentUserDetails(
+      rpId: 'example.com',
+      userId: 'dXNlcg',
+      name: 'user@example.com',
+      displayName: 'User',
+    );
+    expect(fake.detailsRpId, 'example.com');
+    expect(fake.detailsUserId, 'dXNlcg');
+    expect(fake.detailsName, 'user@example.com');
+    expect(fake.detailsDisplayName, 'User');
+    expect(fake.signalCalls, 3);
+  });
+
+  test('signalUnknownCredential rejects non-base64url credentialId', () async {
+    for (final bad in ['abc+/', '']) {
+      await expectLater(
+        FlutterPasskeyService.signalUnknownCredential(
+          rpId: 'example.com',
+          credentialId: bad,
+        ),
+        throwsA(_passkeyError(PasskeyErrorType.invalidFormat, 'credentialId')),
+        reason: 'credentialId "$bad"',
+      );
+    }
+    expect(fake.signalCalls, 0);
+  });
+
+  test('signalAllAcceptedCredentials reports the bad element index', () async {
+    await expectLater(
+      FlutterPasskeyService.signalAllAcceptedCredentials(
+        rpId: 'example.com',
+        userId: 'dXNlcg',
+        allAcceptedCredentialIds: ['AQID', 'not base64!'],
+      ),
+      throwsA(
+        _passkeyError(
+          PasskeyErrorType.invalidFormat,
+          'allAcceptedCredentialIds[1]',
+        ),
+      ),
+    );
+    expect(fake.signalCalls, 0);
+  });
+
+  test('signalAllAcceptedCredentials forwards an empty list', () async {
+    await FlutterPasskeyService.signalAllAcceptedCredentials(
+      rpId: 'example.com',
+      userId: 'dXNlcg',
+      allAcceptedCredentialIds: const [],
+    );
+    expect(fake.allAcceptedIds, isEmpty);
+    expect(fake.signalCalls, 1);
+  });
+
+  test('signalCurrentUserDetails rejects non-base64url userId', () async {
+    await expectLater(
+      FlutterPasskeyService.signalCurrentUserDetails(
+        rpId: 'example.com',
+        userId: 'not base64!',
+        name: 'n',
+        displayName: 'd',
+      ),
+      throwsA(_passkeyError(PasskeyErrorType.invalidFormat, 'userId')),
+    );
+    expect(fake.signalCalls, 0);
+  });
+
+  test('signal statics reject an empty rpId', () async {
+    await expectLater(
+      FlutterPasskeyService.signalUnknownCredential(
+        rpId: '',
+        credentialId: 'AQID',
+      ),
+      throwsA(_passkeyError(PasskeyErrorType.invalidParameters, 'rpId')),
+    );
+    expect(fake.signalCalls, 0);
+  });
+
+  test('signal statics accept padded base64url', () async {
+    await FlutterPasskeyService.signalUnknownCredential(
+      rpId: 'example.com',
+      credentialId: 'AQ==',
+    );
+    expect(fake.unknownCredentialId, 'AQ==');
+    expect(fake.signalCalls, 1);
   });
 }
