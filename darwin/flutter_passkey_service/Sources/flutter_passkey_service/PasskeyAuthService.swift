@@ -31,6 +31,10 @@ protocol PasskeyAuthService {
      - Parameter completion: A closure executed after registration completes. It provides a `Result` which, on success, includes a `CreatePasskeyResponseData` with the registration details, or on failure, an `Error` indicating the problem encountered.
      */
     func register(option: RegisterGenerateOptionData, completion: @escaping (Result<CreatePasskeyResponseData, Error>) -> Void)
+
+    /// Starts a conditional (background) registration. Requires iOS 18 / macOS 15; below that it
+    /// completes with `platformNotSupported` and shows no UI.
+    func registerConditionally(option: RegisterGenerateOptionData, completion: @escaping (Result<CreatePasskeyResponseData, Error>) -> Void)
 }
 
 
@@ -39,9 +43,11 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
     private let window: ASPresentationAnchor
     private var registerController: RegisterController? = nil
     private var authenController: AuthenticateController? = nil
-    /// True while an ASAuthorizationController sheet is up. Pigeon calls arrive on the main
-    /// thread, so a plain Bool is sufficient.
-    private var operationInFlight = false
+    private var conditionalController: RegisterController? = nil
+    /// Completes the pending background request with NOT_PERFORMED and frees its slot.
+    private var forceCompleteBackground: (() -> Void)? = nil
+    /// Tracks modal and background requests. Pigeon calls arrive on the main thread, so no locking.
+    private var slots = RequestSlots()
 
     init(window: ASPresentationAnchor) {
         self.window = window
@@ -50,11 +56,11 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
     // MARK: PasskeyAuthService
 
     func authenticate(request: AuthGenerateOptionResponseData, completion: @escaping (Result<GetPasskeyAuthenticationResponseData, Error>) -> Void) {
-        guard beginOperation() else {
+        guard beginModalOperation() else {
             completion(.failure(pigeonError(operationInProgressError())))
             return
         }
-        let finish = wrapCompletion(completion)
+        let finish = wrapCompletion(completion, finishing: { $0.slots.finishModal() })
 
         guard let challenge = Data.fromBase64Url(request.challenge), !challenge.isEmpty else {
             finish(.failure(pigeonError(convertCustomError(.decodingChallenge))))
@@ -83,26 +89,86 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
     }
 
     func register(option: RegisterGenerateOptionData, completion: @escaping (Result<CreatePasskeyResponseData, Error>) -> Void) {
-        guard beginOperation() else {
+        guard beginModalOperation() else {
             completion(.failure(pigeonError(operationInProgressError())))
             return
         }
-        let finish = wrapCompletion(completion)
+        let finish = wrapCompletion(completion, finishing: { $0.slots.finishModal() })
 
-        guard let challenge = Data.fromBase64Url(option.challenge), !challenge.isEmpty else {
-            finish(.failure(pigeonError(convertCustomError(.decodingChallenge))))
+        let request: ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest
+        switch makeRegistrationRequest(option) {
+        case .success(let r): request = r
+        case .failure(let e):
+            finish(.failure(e))
             return
+        }
+        registerController = RegisterController(window: window, username: option.user.name, completion: finish)
+        registerController?.run(request: request)
+    }
+
+    func registerConditionally(option: RegisterGenerateOptionData, completion: @escaping (Result<CreatePasskeyResponseData, Error>) -> Void) {
+        guard #available(iOS 18.0, macOS 15.0, *) else {
+            completion(.failure(pigeonError(PasskeyException(
+                errorType: .platformNotSupported,
+                message: "Conditional registration requires iOS 18 / macOS 15",
+                details: "registerConditionally is not available on this OS version"
+            ))))
+            return
+        }
+        switch slots.beginBackground() {
+        case .reject:
+            completion(.failure(pigeonError(operationInProgressError())))
+            return
+        case .cancelBackgroundThenProceed:
+            cancelPendingBackground()
+            _ = slots.beginBackground()
+        case .proceed:
+            break
+        }
+        var controllerRef: RegisterController? = nil
+        let finish = wrapCompletion(completion, finishing: { me in
+            me.slots.finishBackground()
+            // The wrapper runs once, so this only clears this request's own state.
+            if me.conditionalController === controllerRef { me.conditionalController = nil }
+            me.forceCompleteBackground = nil
+        })
+        forceCompleteBackground = {
+            finish(.failure(pigeonError(PasskeyException(
+                errorType: .conditionalCreateNotPerformed,
+                message: "Conditional registration was not performed",
+                details: "Superseded by another passkey request"
+            ))))
+        }
+
+        let request: ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest
+        switch makeRegistrationRequest(option) {
+        case .success(let r): request = r
+        case .failure(let e):
+            finish(.failure(e))
+            return
+        }
+        request.requestStyle = .conditional
+        let controller = RegisterController(window: window, username: option.user.name, isConditional: true, completion: finish)
+        controllerRef = controller
+        conditionalController = controller
+        controller.run(request: request)
+    }
+
+    /// Validates `option` and builds the platform registration request shared by modal and
+    /// conditional registration.
+    private func makeRegistrationRequest(_ option: RegisterGenerateOptionData) -> Result<ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest, PigeonError> {
+        guard let challenge = Data.fromBase64Url(option.challenge), !challenge.isEmpty else {
+            return .failure(pigeonError(convertCustomError(.decodingChallenge)))
         }
 
         // WebAuthn JSON carries user.id as base64url bytes. Android's Credential Manager decodes
         // it the same way, so both platforms now produce the same user handle.
         guard let userID = Data.fromBase64Url(option.user.id), !userID.isEmpty else {
-            finish(.failure(pigeonError(PasskeyException(
+            return .failure(pigeonError(PasskeyException(
                 errorType: .invalidFormat,
                 message: "user.id must be base64url-encoded",
                 details: "WebAuthn user.id is the base64url encoding of the user handle bytes; received \"\(option.user.id)\""
-            ))))
-            return
+            )))
         }
 
         let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: option.rp.id)
@@ -124,26 +190,44 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
             request.excludedCredentials = parseCredentials(credentialIDs: option.excludeCredentials.map { $0.id })
         }
         guard applyPrfRegistrationInput(option.extensions.prf, to: request) else {
-            finish(.failure(pigeonError(invalidPrfEvalError())))
-            return
+            return .failure(pigeonError(invalidPrfEvalError()))
         }
         applyLargeBlobRegistrationInput(option.extensions.largeBlob, to: request)
-
-        registerController = RegisterController(window: window, username: option.user.name, completion: finish)
-        registerController?.run(request: request)
+        return .success(request)
     }
 
     // MARK: In-flight guard
 
-    private func beginOperation() -> Bool {
-        if operationInFlight { return false }
-        operationInFlight = true
-        return true
+    /// Claims the modal slot. A pending background (conditional) request is cancelled first;
+    /// its own completion then fires once with `.conditionalCreateNotPerformed`.
+    private func beginModalOperation() -> Bool {
+        switch slots.beginModal() {
+        case .reject:
+            return false
+        case .cancelBackgroundThenProceed:
+            cancelPendingBackground()
+            return true
+        case .proceed:
+            return true
+        }
     }
 
-    private func wrapCompletion<T>(_ completion: @escaping (Result<T, Error>) -> Void) -> (Result<T, Error>) -> Void {
+    /// Completes the pending conditional request itself (so the slot cannot get stuck if the
+    /// system never calls back), then cancels its controller. The late delegate callback hits the
+    /// completion wrapper's `done` flag and is dropped.
+    private func cancelPendingBackground() {
+        let controller = conditionalController
+        forceCompleteBackground?()
+        controller?.cancel()
+    }
+
+    /// Frees the slot and completes at most once, even if the system calls back twice.
+    private func wrapCompletion<T>(_ completion: @escaping (Result<T, Error>) -> Void, finishing: @escaping (PasskeyAuthServiceImpl) -> Void) -> (Result<T, Error>) -> Void {
+        var done = false
         return { [weak self] result in
-            self?.operationInFlight = false
+            if done { return }
+            done = true
+            if let self = self { finishing(self) }
             completion(result)
         }
     }

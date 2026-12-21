@@ -76,7 +76,7 @@ func convertASAuthorizationError(_ error: ASAuthorizationError, preferImmediatel
 
     case .failed:
         // Apple's message reads "... is not associated with domain ..."; the second needle catches other phrasings.
-        if errorChainContains(nsError, "not associated with domain") || errorChainContains(nsError, "associated domain") {
+        if isDomainAssociationFailure(nsError) {
             return PasskeyException(
                 errorType: .domainNotAssociated,
                 message: "Domain not associated with app",
@@ -105,6 +105,11 @@ func convertASAuthorizationError(_ error: ASAuthorizationError, preferImmediatel
     }
 }
 
+/// True when the error chain carries Apple's "not associated with domain" failure text.
+private func isDomainAssociationFailure(_ error: NSError) -> Bool {
+    errorChainContains(error, "not associated with domain") || errorChainContains(error, "associated domain")
+}
+
 /// Case-insensitively searches the error's description, failure reason, debug description and
 /// up to four levels of NSUnderlyingErrorKey for `needle`.
 private func errorChainContains(_ error: NSError, _ needle: String) -> Bool {
@@ -123,6 +128,34 @@ private func errorChainContains(_ error: NSError, _ needle: String) -> Bool {
         depth += 1
     }
     return false
+}
+
+// MARK: - Conditional create
+
+/// Maps any error from a conditional (background) registration to a PasskeyException.
+/// A conditional request that the credential manager declines, or that is cancelled by a modal
+/// request, is not a failure; it reports `.conditionalCreateNotPerformed`. Only a domain-association
+/// failure and an excluded-credential match keep their specific mapping.
+func convertConditionalCreateError(_ error: Error) -> PasskeyException {
+    if let asError = error as? ASAuthorizationError {
+        let nsError = asError as NSError
+        if asError.code == .failed, isDomainAssociationFailure(nsError) {
+            return convertASAuthorizationError(asError, preferImmediatelyAvailableCredentials: false)
+        }
+        if #available(iOS 18.0, macOS 15.0, *), asError.code == .matchedExcludedCredential {
+            return convertASAuthorizationError(asError, preferImmediatelyAvailableCredentials: false)
+        }
+        return notPerformed(asError.localizedDescription)
+    }
+    return notPerformed(error.localizedDescription)
+}
+
+private func notPerformed(_ details: String) -> PasskeyException {
+    PasskeyException(
+        errorType: .conditionalCreateNotPerformed,
+        message: "Conditional registration was not performed",
+        details: details
+    )
 }
 
 // MARK: - Other NSErrors

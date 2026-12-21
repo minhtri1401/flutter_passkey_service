@@ -1,6 +1,7 @@
 import Flutter
 import UIKit
 import XCTest
+import AuthenticationServices
 
 @testable import flutter_passkey_service
 
@@ -8,6 +9,119 @@ class RunnerTests: XCTestCase {
 
   func testFromBase64UrlDecodesUnpaddedInput() {
     XCTAssertEqual(Data.fromBase64Url("AQID"), Data([1, 2, 3]))
+  }
+
+  // MARK: ClientCapabilitiesBuilder
+
+  private func caps(_ major: Int, _ minor: Int = 0, mac: Bool = false, sim: Bool = false) -> ClientCapabilities {
+    ClientCapabilitiesBuilder.build(
+      os: OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0),
+      isMacOS: mac, isSimulator: sim)
+  }
+
+  func testCapabilitiesIOS() {
+    let c16 = caps(16)
+    XCTAssertEqual(c16.passkeyPlatformAuthenticator, true)
+    XCTAssertEqual(c16.hybridTransport, true)
+    XCTAssertEqual(c16.passwordSignIn, true)
+    XCTAssertEqual(c16.securityKey, true)
+    XCTAssertEqual(c16.largeBlob, false)
+    XCTAssertEqual(c16.prf, false)
+    XCTAssertEqual(c16.conditionalCreate, false)
+    XCTAssertEqual(c16.conditionalGet, false)
+    XCTAssertEqual(c16.signalUnknownCredential, false)
+    XCTAssertEqual(c16.passwordSave, false)
+
+    let c174 = caps(17, 4)
+    XCTAssertEqual(c174.largeBlob, true)
+    XCTAssertEqual(c174.prf, false)
+    XCTAssertEqual(c174.conditionalCreate, false)
+
+    let c18 = caps(18)
+    XCTAssertEqual(c18.prf, true)
+    XCTAssertEqual(c18.conditionalCreate, true)
+    XCTAssertEqual(c18.signalAllAcceptedCredentials, false)
+
+    let c26 = caps(26)
+    XCTAssertEqual(c26.signalUnknownCredential, true)
+    XCTAssertEqual(c26.signalAllAcceptedCredentials, true)
+    XCTAssertEqual(c26.signalCurrentUserDetails, true)
+    XCTAssertEqual(c26.passwordSave, false)
+
+    XCTAssertEqual(caps(26, 2).passwordSave, true)
+    XCTAssertEqual(caps(26, 2, sim: true).securityKey, false)
+    XCTAssertEqual(caps(26, 2, sim: true).passwordSave, true)
+    XCTAssertEqual(caps(26, 2, sim: false).securityKey, true)
+  }
+
+  func testCapabilitiesMacOS() {
+    let c13 = caps(13, mac: true)
+    XCTAssertEqual(c13.securityKey, true)
+    XCTAssertEqual(c13.largeBlob, false)
+    XCTAssertEqual(c13.prf, false)
+    XCTAssertEqual(c13.conditionalCreate, false)
+    XCTAssertEqual(c13.passwordSave, false)
+    XCTAssertEqual(c13.conditionalGet, false)
+
+    XCTAssertEqual(caps(14, mac: true).largeBlob, true)
+    XCTAssertEqual(caps(14, mac: true).prf, false)
+
+    let c15 = caps(15, mac: true)
+    XCTAssertEqual(c15.prf, true)
+    XCTAssertEqual(c15.conditionalCreate, true)
+    XCTAssertEqual(c15.signalUnknownCredential, false)
+
+    let c26 = caps(26, 2, mac: true, sim: true)
+    XCTAssertEqual(c26.signalUnknownCredential, true)
+    XCTAssertEqual(c26.passwordSave, false)
+    XCTAssertEqual(c26.securityKey, true)
+  }
+
+  // MARK: convertConditionalCreateError
+
+  private func asError(_ code: Int, _ description: String? = nil) -> Error {
+    var info: [String: Any] = [:]
+    if let d = description { info[NSLocalizedDescriptionKey] = d }
+    return NSError(domain: ASAuthorizationErrorDomain, code: code, userInfo: info)
+  }
+
+  func testConditionalCreateErrorMapping() {
+    // 1000 unknown, 1001 canceled, 1002 invalidResponse, 1003 notHandled, 1005 notInteractive
+    for code in [1000, 1001, 1002, 1003, 1004, 1005] {
+      XCTAssertEqual(convertConditionalCreateError(asError(code)).errorType, .conditionalCreateNotPerformed, "code \(code)")
+    }
+    XCTAssertEqual(
+      convertConditionalCreateError(asError(1004, "Application is not associated with domain example.com")).errorType,
+      .domainNotAssociated)
+    XCTAssertEqual(convertConditionalCreateError(asError(1006)).errorType, .excludeCredentialsMatch)
+    XCTAssertEqual(
+      convertConditionalCreateError(NSError(domain: "Other", code: 1)).errorType,
+      .conditionalCreateNotPerformed)
+  }
+
+  // MARK: RequestSlots
+
+  func testRequestSlotsTransitions() {
+    var s = RequestSlots()
+    XCTAssertEqual(s.beginModal(), .proceed)
+    XCTAssertEqual(s.beginModal(), .reject)
+    XCTAssertEqual(s.beginBackground(), .reject)
+    s.finishModal()
+    XCTAssertEqual(s.beginBackground(), .proceed)
+    // policy: background during background replaces (matches Android)
+    XCTAssertEqual(s.beginBackground(), .cancelBackgroundThenProceed)
+    XCTAssertTrue(s.backgroundActive)
+    XCTAssertEqual(s.beginModal(), .cancelBackgroundThenProceed)
+    XCTAssertTrue(s.modalActive)
+    XCTAssertEqual(s.beginBackground(), .reject)
+    s.finishBackground()
+    XCTAssertFalse(s.backgroundActive)
+    s.finishModal()
+    XCTAssertEqual(s.beginModal(), .proceed)
+    s.finishModal()
+    XCTAssertEqual(s.beginBackground(), .proceed)
+    s.finishBackground()
+    XCTAssertEqual(s.beginBackground(), .proceed)
   }
 
 }

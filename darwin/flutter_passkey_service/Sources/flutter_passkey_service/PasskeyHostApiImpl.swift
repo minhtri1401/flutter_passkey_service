@@ -66,20 +66,42 @@ class PasskeyHostApiImpl: NSObject, PasskeyHostApi {
         service.authenticate(request: request, completion: completion)
     }
 
-    // Stubs: real implementations come in later tasks.
     func getClientCapabilities() throws -> ClientCapabilities {
-        throw notSupportedError("getClientCapabilities")
+        #if os(macOS)
+        let isMacOS = true
+        #else
+        let isMacOS = false
+        #endif
+        #if targetEnvironment(simulator)
+        let isSimulator = true
+        #else
+        let isSimulator = false
+        #endif
+        return ClientCapabilitiesBuilder.build(
+            os: ProcessInfo.processInfo.operatingSystemVersion,
+            isMacOS: isMacOS,
+            isSimulator: isSimulator
+        )
     }
 
     func registerConditionally(options: RegisterGenerateOptionData, completion: @escaping (Result<CreatePasskeyResponseData, Error>) -> Void) {
-        completion(.failure(notSupportedError("registerConditionally")))
+        // Check availability first so unsupported OS versions never touch the window or show UI.
+        guard #available(iOS 18.0, macOS 15.0, *) else {
+            completion(.failure(notSupportedError()))
+            return
+        }
+        guard let service = getOrCreatePasskeyService() else {
+            completion(.failure(noWindowError()))
+            return
+        }
+        service.registerConditionally(option: options, completion: completion)
     }
 
-    private func notSupportedError(_ method: String) -> PigeonError {
+    private func notSupportedError() -> PigeonError {
         pigeonError(PasskeyException(
             errorType: .platformNotSupported,
-            message: "\(method) is not implemented yet",
-            details: "\(method) is not implemented on this platform"
+            message: "Conditional registration requires iOS 18 / macOS 15",
+            details: "registerConditionally is not available on this OS version"
         ))
     }
 }

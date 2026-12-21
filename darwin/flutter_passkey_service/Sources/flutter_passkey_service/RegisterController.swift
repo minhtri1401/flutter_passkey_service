@@ -8,9 +8,11 @@ class RegisterController: NSObject, ASAuthorizationControllerDelegate, ASAuthori
     public var completion: ((Result<CreatePasskeyResponseData, Error>) -> Void)?
     private let window: ASPresentationAnchor
     private let username: String
+    private let isConditional: Bool
     private var authorizationController: ASAuthorizationController? = nil
     
-    init(window: ASPresentationAnchor, username: String, completion: @escaping ((Result<CreatePasskeyResponseData, Error>) -> Void)) {
+    init(window: ASPresentationAnchor, username: String, isConditional: Bool = false, completion: @escaping ((Result<CreatePasskeyResponseData, Error>) -> Void)) {
+        self.isConditional = isConditional
         self.completion = completion
         self.window = window
         self.username = username
@@ -23,6 +25,11 @@ class RegisterController: NSObject, ASAuthorizationControllerDelegate, ASAuthori
         authorizationController?.performRequests()
     }
     
+    /// Cancels the running request; the delegate then reports the cancellation exactly once.
+    func cancel() {
+        authorizationController?.cancel()
+    }
+
     func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
         switch authorization.credential {
         case let r as ASAuthorizationPublicKeyCredentialRegistration:
@@ -83,7 +90,9 @@ class RegisterController: NSObject, ASAuthorizationControllerDelegate, ASAuthori
     }
 
     func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
-        let passkeyError = convertAuthorizationError(error, preferImmediatelyAvailableCredentials: false)
+        let passkeyError = isConditional
+            ? convertConditionalCreateError(error)
+            : convertAuthorizationError(error, preferImmediatelyAvailableCredentials: false)
         completion?(.failure(pigeonError(passkeyError)))
     }
 
