@@ -1,7 +1,7 @@
 // ignore_for_file: use_key_in_widget_constructors
 
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_passkey_service/flutter_passkey_service.dart';
 import 'package:flutter_passkey_service/pigeons/messages.g.dart';
 
@@ -40,7 +40,7 @@ class _PasskeyExampleState extends State<PasskeyExample> {
       // final options = FlutterPasskeyService.createRegistrationOptionsFromJson(serverJson);
 
       // Debug: Convert options to JSON for logging
-      print('Registration options: ${options.toJsonString()}');
+      debugPrint('Registration options: ${options.toJsonString()}');
 
       // Register the passkey
       final result = await FlutterPasskeyService.register(options);
@@ -76,7 +76,7 @@ class _PasskeyExampleState extends State<PasskeyExample> {
       // final request = FlutterPasskeyService.createAuthenticationOptionsFromJson(serverJson);
 
       // Debug: Convert request to JSON for logging
-      print('Authentication request: ${request.toJsonString()}');
+      debugPrint('Authentication request: ${request.toJsonString()}');
 
       // Authenticate with passkey
       final result = await FlutterPasskeyService.authenticate(request);
