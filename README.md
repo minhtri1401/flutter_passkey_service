@@ -13,7 +13,7 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 | | |
 |---|---|
 | **What it does** | Create a passkey (`register`) and sign in with a passkey (`authenticate`) using Face ID, Touch ID, fingerprint or device PIN |
-| **Platforms** | iOS 16+, macOS 13+, Android API 28+ (library minSdk 23) |
+| **Platforms** | iOS 16+, macOS 13+, Android API 28+ (library minSdk 23); Android build needs JDK 17+ and Flutter 3.44+ |
 | **Not supported** | Flutter web, Windows, Linux, hardware security keys, conditional UI / passkey autofill |
 | **Backend** | Any WebAuthn relying-party server (SimpleWebAuthn, webauthn4j, py_webauthn, go-webauthn, Corbado, Hanko, ...) |
 | **Extensions** | PRF (iOS 18+ / macOS 15+ / Android), largeBlob (iOS 17+ / macOS 14+ / Android), credProps |
@@ -61,7 +61,7 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 |----------|-----------------|-------|
 | **iOS**     | 16.0+          | Platform passkeys (iCloud Keychain). `excludeCredentials` 17.4+, Large Blob 17.0+, PRF 18.0+. `pubKeyCredParams`, `timeout`, `hints`, `attestationFormats`, `residentKey`, `requireResidentKey` and the `appid` extension have no platform API and are ignored; `clientExtensionResults.credProps` is always null. |
 | **macOS**   | 13.0+          | Same as iOS. `excludeCredentials` 13.5+, Large Blob 14.0+, PRF 15.0+. |
-| **Android** | API 28+ (9.0)  | Credential Manager (`androidx.credentials` 1.6.0). WebAuthn JSON fields are forwarded to the provider as sent; `credProps.rk` is reported as false when the provider omits it. Library minSdk is 23; passkeys require Google Play services on Android 9+. |
+| **Android** | API 28+ (9.0)  | Credential Manager (`androidx.credentials` 1.6.0). WebAuthn JSON fields are forwarded to the provider as sent; `credProps.rk` is reported as false when the provider omits it. Library minSdk is 23; passkeys require Google Play services on Android 9+. The Android module compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain (example built with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20); apps need JDK 17+ and Flutter 3.44+. |
 
 Both Swift Package Manager and CocoaPods are supported on iOS and macOS via the shared `darwin/` package.
 
@@ -106,6 +106,8 @@ flutter pub get
    *(Ensure Response Content-Type is `application/json`)*
 
 ### Android Setup (Digital Asset Links)
+
+> **Build toolchain:** the plugin's Android module compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain. It relies on AGP 9 built-in Kotlin or Flutter's Gradle plugin to apply `kotlin-android`. Apps need JDK 17+ and Flutter 3.44+ (example built with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20).
 
 1. **Get SHA256 Fingerprint**: Obtain the SHA256 signature of your release and debug keystores.
 2. **Host Asset Links File**: Create an `assetlinks.json` file and host it at `https://yourdomain.com/.well-known/assetlinks.json`.
@@ -327,7 +329,7 @@ A passkey is a FIDO2 / WebAuthn credential: a public-private key pair created by
 Yes. It exchanges standard WebAuthn JSON (`PublicKeyCredentialCreationOptionsJSON` / `PublicKeyCredentialRequestOptionsJSON`) and returns the standard credential response fields. Any relying-party library can verify the result. See the [server integration guide](./doc/guides/server-integration.md).
 
 **Which OS versions are required?**
-iOS 16.0, macOS 13.0 and Android 9 (API 28) with Google Play services. The Android library compiles for minSdk 23 but Credential Manager passkeys need API 28+. PRF needs iOS 18 / macOS 15; largeBlob needs iOS 17 / macOS 14.
+iOS 16.0, macOS 13.0 and Android 9 (API 28) with Google Play services. The Android library compiles for minSdk 23 but Credential Manager passkeys need API 28+. Building the Android side needs JDK 17+ and Flutter 3.44+ (the module targets AGP 9 / Kotlin 2.4; the example builds with Gradle 9.5). PRF needs iOS 18 / macOS 15; largeBlob needs iOS 17 / macOS 14.
 
 **Does it support Flutter web, Windows or Linux?**
 No. This plugin covers iOS, macOS and Android only. For web, use the browser WebAuthn API directly or a package that wraps it.
