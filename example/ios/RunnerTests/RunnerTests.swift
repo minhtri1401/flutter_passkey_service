@@ -124,4 +124,57 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(s.beginBackground(), .proceed)
   }
 
+  // MARK: Authenticator selection (D3)
+
+  func testRegistrationKinds() {
+    // security-key-only hint wins over every attachment
+    for a in [nil, "platform", "cross-platform"] as [String?] {
+      XCTAssertEqual(registrationKinds(attachment: a, hints: ["security-key"]), [.securityKey])
+    }
+    XCTAssertEqual(registrationKinds(attachment: "platform", hints: []), [.platform])
+    XCTAssertEqual(registrationKinds(attachment: "platform", hints: ["security-key", "hybrid"]), [.platform])
+    XCTAssertEqual(registrationKinds(attachment: "cross-platform", hints: []), [.platform, .securityKey])
+    XCTAssertEqual(registrationKinds(attachment: nil, hints: []), [.platform])
+    XCTAssertEqual(registrationKinds(attachment: nil, hints: ["client-device"]), [.platform])
+    XCTAssertEqual(registrationKinds(attachment: nil, hints: ["hybrid"]), [.platform])
+    XCTAssertEqual(registrationKinds(attachment: nil, hints: ["security-key", "hybrid"]), [.platform, .securityKey])
+  }
+
+  func testAssertionKinds() {
+    XCTAssertEqual(assertionKinds(hints: [], allowTransports: []), [.platform])
+    XCTAssertEqual(assertionKinds(hints: [], allowTransports: ["usb"]), [.platform, .securityKey])
+    XCTAssertEqual(assertionKinds(hints: [], allowTransports: ["nfc"]), [.platform, .securityKey])
+    XCTAssertEqual(assertionKinds(hints: [], allowTransports: ["ble"]), [.platform, .securityKey])
+    XCTAssertEqual(assertionKinds(hints: [], allowTransports: ["internal", "hybrid"]), [.platform])
+    XCTAssertEqual(assertionKinds(hints: ["security-key"], allowTransports: []), [.securityKey])
+    XCTAssertEqual(assertionKinds(hints: ["security-key"], allowTransports: ["usb"]), [.securityKey])
+    XCTAssertEqual(assertionKinds(hints: ["security-key", "hybrid"], allowTransports: []), [.platform, .securityKey])
+  }
+
+  func testNormalizedStrings() {
+    XCTAssertEqual(normalizedStrings(nil), [])
+    XCTAssertEqual(normalizedStrings(["a", nil, "b"]), ["a", "b"])
+  }
+
+  func testSecurityKeyTransports() {
+    XCTAssertEqual(securityKeyTransports(from: ["usb", "nfc", "ble", "internal"]), [.usb, .nfc, .bluetooth])
+    XCTAssertEqual(securityKeyTransports(from: nil), SecurityKeyTransport.allSupported)
+    XCTAssertEqual(securityKeyTransports(from: ["internal", "hybrid"]), SecurityKeyTransport.allSupported)
+    XCTAssertEqual(transportStrings(from: [.usb, .nfc, .bluetooth]), ["usb", "nfc", "ble"])
+  }
+
+  func testSecurityKeyDescriptorsSkipInvalidIds() {
+    let d = securityKeyDescriptors(ids: [(id: "AQID", transports: ["nfc"]), (id: "!!!", transports: nil)])
+    XCTAssertEqual(d.count, 1)
+    XCTAssertEqual(d[0].credentialID, Data([1, 2, 3]))
+    XCTAssertEqual(d[0].transports, [.nfc])
+  }
+
+  func testResidentKeyPreferenceMapping() {
+    XCTAssertEqual(residentKeyPreference(from: "required"), .required)
+    XCTAssertEqual(residentKeyPreference(from: "preferred"), .preferred)
+    XCTAssertEqual(residentKeyPreference(from: "discouraged"), .discouraged)
+    XCTAssertNil(residentKeyPreference(from: nil))
+  }
+
 }

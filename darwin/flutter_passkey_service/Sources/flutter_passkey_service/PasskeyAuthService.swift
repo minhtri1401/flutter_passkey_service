@@ -67,17 +67,30 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
             return
         }
 
-        let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: request.rpId)
-        let assertion = provider.createCredentialAssertionRequest(challenge: challenge)
-        assertion.allowedCredentials = parseCredentials(credentialIDs: request.allowCredentials.map { $0.id })
-        if let uv = userVerificationPreference(from: request.userVerification) {
-            assertion.userVerificationPreference = uv
+        let kinds = assertionKinds(
+            hints: normalizedStrings(request.hints),
+            allowTransports: request.allowCredentials.flatMap { $0.transports ?? [] }
+        )
+        var requests: [ASAuthorizationRequest] = []
+        for kind in kinds {
+            switch kind {
+            case .platform:
+                let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: request.rpId)
+                let assertion = provider.createCredentialAssertionRequest(challenge: challenge)
+                assertion.allowedCredentials = parseCredentials(credentialIDs: request.allowCredentials.map { $0.id })
+                if let uv = userVerificationPreference(from: request.userVerification) {
+                    assertion.userVerificationPreference = uv
+                }
+                guard applyPrfAssertionInput(request.extensions?.prf, to: assertion) else {
+                    finish(.failure(pigeonError(invalidPrfEvalError())))
+                    return
+                }
+                applyLargeBlobAssertionInput(request.extensions?.largeBlob, to: assertion)
+                requests.append(assertion)
+            case .securityKey:
+                requests.append(makeSecurityKeyAssertionRequest(request, challenge: challenge))
+            }
         }
-        guard applyPrfAssertionInput(request.extensions?.prf, to: assertion) else {
-            finish(.failure(pigeonError(invalidPrfEvalError())))
-            return
-        }
-        applyLargeBlobAssertionInput(request.extensions?.largeBlob, to: assertion)
 
         let preferImmediate = request.preferImmediatelyAvailableCredentials ?? false
         authenController = AuthenticateController(
@@ -85,7 +98,7 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
             preferImmediatelyAvailableCredentials: preferImmediate,
             completion: finish
         )
-        authenController?.run(request: assertion)
+        authenController?.run(requests: requests)
     }
 
     func register(option: RegisterGenerateOptionData, completion: @escaping (Result<CreatePasskeyResponseData, Error>) -> Void) {
@@ -95,15 +108,31 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
         }
         let finish = wrapCompletion(completion, finishing: { $0.slots.finishModal() })
 
-        let request: ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest
-        switch makeRegistrationRequest(option) {
-        case .success(let r): request = r
-        case .failure(let e):
-            finish(.failure(e))
-            return
+        let kinds = registrationKinds(
+            attachment: option.authenticatorSelection?.authenticatorAttachment,
+            hints: normalizedStrings(option.hints)
+        )
+        var requests: [ASAuthorizationRequest] = []
+        for kind in kinds {
+            switch kind {
+            case .platform:
+                switch makeRegistrationRequest(option) {
+                case .success(let r): requests.append(r)
+                case .failure(let e):
+                    finish(.failure(e))
+                    return
+                }
+            case .securityKey:
+                switch makeSecurityKeyRegistrationRequest(option) {
+                case .success(let r): requests.append(r)
+                case .failure(let e):
+                    finish(.failure(e))
+                    return
+                }
+            }
         }
         registerController = RegisterController(window: window, username: option.user.name, completion: finish)
-        registerController?.run(request: request)
+        registerController?.run(requests: requests)
     }
 
     func registerConditionally(option: RegisterGenerateOptionData, completion: @escaping (Result<CreatePasskeyResponseData, Error>) -> Void) {
@@ -151,12 +180,13 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
         let controller = RegisterController(window: window, username: option.user.name, isConditional: true, completion: finish)
         controllerRef = controller
         conditionalController = controller
-        controller.run(request: request)
+        // Conditional create is platform-only and ignores hints / authenticatorAttachment.
+        controller.run(requests: [request])
     }
 
     /// Validates `option` and builds the platform registration request shared by modal and
     /// conditional registration.
-    private func makeRegistrationRequest(_ option: RegisterGenerateOptionData) -> Result<ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest, PigeonError> {
+    private func decodeRegistrationInputs(_ option: RegisterGenerateOptionData) -> Result<(challenge: Data, userID: Data), PigeonError> {
         guard let challenge = Data.fromBase64Url(option.challenge), !challenge.isEmpty else {
             return .failure(pigeonError(convertCustomError(.decodingChallenge)))
         }
@@ -169,6 +199,16 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
                 message: "user.id must be base64url-encoded",
                 details: "WebAuthn user.id is the base64url encoding of the user handle bytes; received \"\(option.user.id)\""
             )))
+        }
+        return .success((challenge, userID))
+    }
+
+    private func makeRegistrationRequest(_ option: RegisterGenerateOptionData) -> Result<ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest, PigeonError> {
+        let challenge: Data
+        let userID: Data
+        switch decodeRegistrationInputs(option) {
+        case .success(let decoded): (challenge, userID) = decoded
+        case .failure(let e): return .failure(e)
         }
 
         let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: option.rp.id)
@@ -194,6 +234,60 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
         }
         applyLargeBlobRegistrationInput(option.extensions.largeBlob, to: request)
         return .success(request)
+    }
+
+    /// Builds the security-key (USB / NFC / BLE) registration request.
+    /// PRF and largeBlob are intentionally not applied: security-key PRF only exists from
+    /// iOS/macOS 26.4 and largeBlob has no security-key API.
+    private func makeSecurityKeyRegistrationRequest(_ option: RegisterGenerateOptionData) -> Result<ASAuthorizationSecurityKeyPublicKeyCredentialRegistrationRequest, PigeonError> {
+        let challenge: Data
+        let userID: Data
+        switch decodeRegistrationInputs(option) {
+        case .success(let decoded): (challenge, userID) = decoded
+        case .failure(let e): return .failure(e)
+        }
+
+        let provider = ASAuthorizationSecurityKeyPublicKeyCredentialProvider(relyingPartyIdentifier: option.rp.id)
+        let displayName = option.user.displayName.isEmpty ? option.user.name : option.user.displayName
+        let request = provider.createCredentialRegistrationRequest(
+            challenge: challenge,
+            displayName: displayName,
+            name: option.user.name,
+            userID: userID
+        )
+        let params = option.pubKeyCredParams.map {
+            ASAuthorizationPublicKeyCredentialParameters(algorithm: ASCOSEAlgorithmIdentifier(rawValue: Int($0.alg)))
+        }
+        if !params.isEmpty {
+            request.credentialParameters = params
+        }
+        if let rk = residentKeyPreference(from: option.authenticatorSelection?.residentKey) {
+            request.residentKeyPreference = rk
+        }
+        request.excludedCredentials = securityKeyDescriptors(
+            ids: option.excludeCredentials.map { (id: $0.id, transports: $0.transports) }
+        )
+        if let uv = userVerificationPreference(from: option.authenticatorSelection?.userVerification) {
+            request.userVerificationPreference = uv
+        }
+        if let kind = attestationKind(from: option.attestation) {
+            request.attestationPreference = kind
+        }
+        return .success(request)
+    }
+
+    private func makeSecurityKeyAssertionRequest(_ request: AuthGenerateOptionResponseData, challenge: Data) -> ASAuthorizationSecurityKeyPublicKeyCredentialAssertionRequest {
+        let provider = ASAuthorizationSecurityKeyPublicKeyCredentialProvider(relyingPartyIdentifier: request.rpId)
+        let assertion = provider.createCredentialAssertionRequest(challenge: challenge)
+        assertion.allowedCredentials = securityKeyDescriptors(
+            ids: request.allowCredentials.map { (id: $0.id, transports: $0.transports) }
+        )
+        if let uv = userVerificationPreference(from: request.userVerification) {
+            assertion.userVerificationPreference = uv
+        }
+        // appid is not applied: AuthenticationServices needs the legacy U2F appID URL string, but
+        // the Pigeon model only carries `appid: Bool`.
+        return assertion
     }
 
     // MARK: In-flight guard

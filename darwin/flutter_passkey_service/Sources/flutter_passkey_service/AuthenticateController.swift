@@ -23,8 +23,8 @@ class AuthenticateController: NSObject, ASAuthorizationControllerDelegate, ASAut
         self.preferImmediatelyAvailableCredentials = preferImmediatelyAvailableCredentials
     }
 
-    func run(request: ASAuthorizationPlatformPublicKeyCredentialAssertionRequest) {
-        authorizationController = ASAuthorizationController(authorizationRequests: [request])
+    func run(requests: [ASAuthorizationRequest]) {
+        authorizationController = ASAuthorizationController(authorizationRequests: requests)
         authorizationController?.delegate = self
         authorizationController?.presentationContextProvider = self
 
@@ -74,7 +74,7 @@ class AuthenticateController: NSObject, ASAuthorizationControllerDelegate, ASAut
             }
 
             let response = GetPasskeyAuthenticationResponseData(
-                authenticatorAttachment: "platform", id: r.credentialID.toBase64URL(),
+                authenticatorAttachment: r is ASAuthorizationSecurityKeyPublicKeyCredentialAssertion ? "cross-platform" : "platform", id: r.credentialID.toBase64URL(),
                 rawId: r.credentialID.toBase64URL(),
                 response: GetPasskeyAuthenticationResponse(
                     clientDataJSON: r.rawClientDataJSON.toBase64URL(),

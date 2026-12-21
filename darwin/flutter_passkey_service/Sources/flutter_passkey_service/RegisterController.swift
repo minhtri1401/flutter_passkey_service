@@ -18,8 +18,8 @@ class RegisterController: NSObject, ASAuthorizationControllerDelegate, ASAuthori
         self.username = username
     }
     
-    func run(request: ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest) {
-        authorizationController = ASAuthorizationController(authorizationRequests: [request])
+    func run(requests: [ASAuthorizationRequest]) {
+        authorizationController = ASAuthorizationController(authorizationRequests: requests)
         authorizationController?.delegate = self
         authorizationController?.presentationContextProvider = self
         authorizationController?.performRequests()
@@ -54,9 +54,23 @@ class RegisterController: NSObject, ASAuthorizationControllerDelegate, ASAuthori
                 largeBlobOutput = LargeBlobExtensionRegistrationOutput(supported: largeBlobResult.isSupported)
             }
 
+            // Security-key results: cross-platform, transports from the authenticator when the OS
+            // reports them (iOS 17.5 / macOS 14.5). The COSE algorithm is not exposed.
+            let isSecurityKey = r is ASAuthorizationSecurityKeyPublicKeyCredentialRegistration
+            var responseTransports: [String?]? = ["internal", "hybrid"]
+            var responseAlgorithm: Int64? = -7
+            if isSecurityKey {
+                responseTransports = nil
+                responseAlgorithm = nil
+                if #available(iOS 17.5, macOS 14.5, *),
+                   let skReg = r as? ASAuthorizationSecurityKeyPublicKeyCredentialRegistration {
+                    responseTransports = transportStrings(from: skReg.transports)
+                }
+            }
+
             let response = CreatePasskeyResponseData(
                 rawId: r.credentialID.toBase64URL(),
-                authenticatorAttachment: "platform",
+                authenticatorAttachment: isSecurityKey ? "cross-platform" : "platform",
                 type: "public-key",
                 id: r.credentialID.toBase64URL(),
                 response: CreatePasskeyResponse(
@@ -64,9 +78,9 @@ class RegisterController: NSObject, ASAuthorizationControllerDelegate, ASAuthori
                     attestationObject: r.rawAttestationObject?.toBase64URL() ?? "",
                     // Apple passkeys are synced via iCloud Keychain, so they are reachable both
                     // locally and through the hybrid (cross-device) transport.
-                    transports: ["internal", "hybrid"],
+                    transports: responseTransports,
                     authenticatorData: nil,   // not exposed separately by AuthenticationServices
-                    publicKeyAlgorithm: -7,   // Apple platform authenticators only produce ES256
+                    publicKeyAlgorithm: responseAlgorithm,   // platform: Apple authenticators only produce ES256
                     publicKey: nil            // not exposed separately by AuthenticationServices
                 ),
                 clientExtensionResults: CreatePasskeyExtension(
