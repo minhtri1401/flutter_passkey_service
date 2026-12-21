@@ -8,6 +8,9 @@ import androidx.credentials.exceptions.NoCredentialException
 import androidx.credentials.exceptions.domerrors.*
 import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCredentialDomException
 import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentialDomException
+import androidx.credentials.exceptions.publickeycredential.SignalCredentialRateLimitExceededException
+import androidx.credentials.exceptions.publickeycredential.SignalCredentialSecurityException
+import androidx.credentials.exceptions.publickeycredential.SignalCredentialStateProviderConfigurationException
 
 /**
  * Custom exception class that wraps PasskeyException data and can be thrown.
@@ -199,6 +202,31 @@ class PasskeyExceptionHandler {
                 cause = exception
             )
         }
+    }
+
+    /**
+     * Handles failures of a WebAuthn Signal API call (including request JSON validation).
+     */
+    fun handleSignalException(exception: Throwable): PasskeyOperationException {
+        val details = exception.message ?: ""
+        val (type, message) = when (exception) {
+            is PasskeyOperationException -> return exception
+            is SignalCredentialRateLimitExceededException ->
+                PasskeyErrorType.SYSTEM_ERROR to "Signal rate limit exceeded"
+            is SignalCredentialSecurityException ->
+                PasskeyErrorType.SECURITY_VIOLATION to "Signal request rejected for security reasons"
+            is SignalCredentialStateProviderConfigurationException ->
+                PasskeyErrorType.PLATFORM_NOT_SUPPORTED to "Credential provider does not support signals"
+            is IllegalArgumentException ->
+                PasskeyErrorType.INVALID_PARAMETERS to "Invalid signal parameters provided"
+            else -> PasskeyErrorType.UNKNOWN_ERROR to "Unknown signal error occurred"
+        }
+        return PasskeyOperationException(
+            errorType = type,
+            message = message,
+            details = details,
+            cause = exception
+        )
     }
 
     /**

@@ -7,6 +7,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.PublicKeyCredential
+import androidx.credentials.SignalCredentialStateRequest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -158,6 +159,12 @@ interface PasskeyAuthService {
         option: RegisterGenerateOptionData,
         activityContext: Context
     ): Flow<CreatePasskeyResponseData>
+
+    /**
+     * Sends a WebAuthn Signal API request (unknown credential, all accepted credentials or
+     * current user details) to the credential provider. Needs no Activity.
+     */
+    suspend fun signal(request: SignalCredentialStateRequest)
 }
 
 
@@ -217,5 +224,9 @@ class PasskeyAuthServiceImpl(private val credentialManager: CredentialManager) :
         } catch (e: Throwable) {
             throw exceptionHandler.handleConditionalCreateException(e)
         }
+    }
+
+    override suspend fun signal(request: SignalCredentialStateRequest) {
+        credentialManager.signalCredentialState(request)
     }
 }

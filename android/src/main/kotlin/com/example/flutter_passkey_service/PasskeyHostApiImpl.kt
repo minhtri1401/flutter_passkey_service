@@ -4,6 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.os.Build
 import androidx.credentials.CredentialManager
+import androidx.credentials.SignalAllAcceptedCredentialIdsRequest
+import androidx.credentials.SignalCredentialStateRequest
+import androidx.credentials.SignalCurrentUserDetailsRequest
+import androidx.credentials.SignalUnknownCredentialRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -141,8 +145,8 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
         rpId: String,
         credentialId: String,
         callback: (Result<Unit>) -> Unit
-    ) {
-        callback(Result.failure(notSupportedError("signalUnknownCredential")))
+    ) = runSignal(callback) {
+        SignalUnknownCredentialRequest(PasskeyJson.buildSignalUnknownJson(rpId, credentialId))
     }
 
     override fun signalAllAcceptedCredentials(
@@ -150,8 +154,10 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
         userId: String,
         allAcceptedCredentialIds: List<String>,
         callback: (Result<Unit>) -> Unit
-    ) {
-        callback(Result.failure(notSupportedError("signalAllAcceptedCredentials")))
+    ) = runSignal(callback) {
+        SignalAllAcceptedCredentialIdsRequest(
+            PasskeyJson.buildSignalAllAcceptedJson(rpId, userId, allAcceptedCredentialIds)
+        )
     }
 
     override fun signalCurrentUserDetails(
@@ -160,17 +166,26 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
         name: String,
         displayName: String,
         callback: (Result<Unit>) -> Unit
-    ) {
-        callback(Result.failure(notSupportedError("signalCurrentUserDetails")))
+    ) = runSignal(callback) {
+        SignalCurrentUserDetailsRequest(
+            PasskeyJson.buildSignalCurrentUserJson(rpId, userId, name, displayName)
+        )
     }
 
-    private fun notSupportedError(method: String): FlutterError {
-        val flutterException = PasskeyException(
-            errorType = PasskeyErrorType.PLATFORM_NOT_SUPPORTED,
-            message = "$method is not implemented yet",
-            details = "$method is not implemented on Android"
-        )
-        return FlutterError("PASSKEY_ERROR", flutterException.message, flutterException)
+    /** Signals are not modal and need no Activity; the callback is invoked exactly once. */
+    private fun runSignal(
+        callback: (Result<Unit>) -> Unit,
+        buildRequest: () -> SignalCredentialStateRequest
+    ) {
+        scope.launch {
+            try {
+                passkeyService.signal(buildRequest())
+                callback(Result.success(Unit))
+            } catch (e: Throwable) {
+                val h = exceptionHandler.handleSignalException(e)
+                callback(Result.failure(FlutterError("PASSKEY_ERROR", h.message, h.passkeyException)))
+            }
+        }
     }
 
     /**

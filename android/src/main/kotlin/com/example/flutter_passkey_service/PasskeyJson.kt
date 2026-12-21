@@ -32,6 +32,35 @@ internal object PasskeyJson {
 
     // ---------------------------------------------------------------- requests
 
+    fun buildSignalUnknownJson(rpId: String, credentialId: String): String = buildJsonObject {
+        put("rpId", rpId)
+        put("credentialId", credentialId)
+    }.toString()
+
+    fun buildSignalAllAcceptedJson(
+        rpId: String,
+        userId: String,
+        allAcceptedCredentialIds: List<String>
+    ): String = buildJsonObject {
+        put("rpId", rpId)
+        put("userId", userId)
+        putJsonArray("allAcceptedCredentialIds") {
+            allAcceptedCredentialIds.forEach { add(it) }
+        }
+    }.toString()
+
+    fun buildSignalCurrentUserJson(
+        rpId: String,
+        userId: String,
+        name: String,
+        displayName: String
+    ): String = buildJsonObject {
+        put("rpId", rpId)
+        put("userId", userId)
+        put("name", name)
+        put("displayName", displayName)
+    }.toString()
+
     fun buildCreateRequestJson(option: RegisterGenerateOptionData): String = buildJsonObject {
         put("challenge", option.challenge)
         putJsonObject("rp") {
