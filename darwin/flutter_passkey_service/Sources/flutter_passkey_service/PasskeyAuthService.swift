@@ -286,7 +286,7 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
             assertion.userVerificationPreference = uv
         }
         // appid is accepted but ignored: `ASAuthorizationSecurityKeyPublicKeyCredentialAssertionRequest.appID`
-        // is a web-browser-only option, and the system rejects it for other apps.
+        // is a web-browser-only option, restricted to entitled web browsers.
         return assertion
     }
 
