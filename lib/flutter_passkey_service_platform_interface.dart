@@ -58,4 +58,43 @@ abstract class FlutterPasskeyServicePlatform extends PlatformInterface {
       'registerConditionally() has not been implemented.',
     );
   }
+
+  /// Signals that [credentialId] is unknown to the relying party [rpId], so
+  /// the credential manager can hide it. Fire-and-forget hint: success only
+  /// means the request was well-formed. Ids are base64url.
+  Future<void> signalUnknownCredential({
+    required String rpId,
+    required String credentialId,
+  }) {
+    throw UnimplementedError(
+      'signalUnknownCredential() has not been implemented.',
+    );
+  }
+
+  /// Signals the full list of credentials the relying party [rpId] still
+  /// accepts for [userId]. Fire-and-forget hint: success only means the
+  /// request was well-formed. Ids are base64url.
+  Future<void> signalAllAcceptedCredentials({
+    required String rpId,
+    required String userId,
+    required List<String> allAcceptedCredentialIds,
+  }) {
+    throw UnimplementedError(
+      'signalAllAcceptedCredentials() has not been implemented.',
+    );
+  }
+
+  /// Signals the current [name] and [displayName] of [userId] at the relying
+  /// party [rpId]. Fire-and-forget hint: success only means the request was
+  /// well-formed. Ids are base64url.
+  Future<void> signalCurrentUserDetails({
+    required String rpId,
+    required String userId,
+    required String name,
+    required String displayName,
+  }) {
+    throw UnimplementedError(
+      'signalCurrentUserDetails() has not been implemented.',
+    );
+  }
 }

@@ -38,6 +38,33 @@ class FlutterPasskeyServiceWeb extends FlutterPasskeyServicePlatform {
     c?.abort();
   }
 
+  @override
+  Future<void> signalUnknownCredential({
+    required String rpId,
+    required String credentialId,
+  }) async => throw _signalNotImplemented('signalUnknownCredential');
+
+  @override
+  Future<void> signalAllAcceptedCredentials({
+    required String rpId,
+    required String userId,
+    required List<String> allAcceptedCredentialIds,
+  }) async => throw _signalNotImplemented('signalAllAcceptedCredentials');
+
+  @override
+  Future<void> signalCurrentUserDetails({
+    required String rpId,
+    required String userId,
+    required String name,
+    required String displayName,
+  }) async => throw _signalNotImplemented('signalCurrentUserDetails');
+
+  PasskeyException _signalNotImplemented(String method) => PasskeyException(
+    errorType: PasskeyErrorType.platformNotSupported,
+    message: '$method is not implemented on web yet',
+    details: '',
+  );
+
   /// Creates a passkey through `navigator.credentials.create`.
   ///
   /// Aborts a pending [registerConditionally] request first.

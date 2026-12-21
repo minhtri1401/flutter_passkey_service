@@ -53,6 +53,47 @@ class _ThrowingHostApi implements PasskeyHostApi {
   ) async => throw error;
 
   @override
+  Future<void> signalUnknownCredential(
+    String rpId,
+    String credentialId,
+  ) async => throw error;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _RecordingHostApi implements PasskeyHostApi {
+  final calls = <String, List<Object?>>{};
+
+  @override
+  Future<void> signalUnknownCredential(String rpId, String credentialId) async {
+    calls['signalUnknownCredential'] = [rpId, credentialId];
+  }
+
+  @override
+  Future<void> signalAllAcceptedCredentials(
+    String rpId,
+    String userId,
+    List<String> allAcceptedCredentialIds,
+  ) async {
+    calls['signalAllAcceptedCredentials'] = [
+      rpId,
+      userId,
+      allAcceptedCredentialIds,
+    ];
+  }
+
+  @override
+  Future<void> signalCurrentUserDetails(
+    String rpId,
+    String userId,
+    String name,
+    String displayName,
+  ) async {
+    calls['signalCurrentUserDetails'] = [rpId, userId, name, displayName];
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -155,6 +196,60 @@ void hostApiErrorTests() {
         await expectLater(
           p.registerConditionally(regOptions),
           throwsA(same(e)),
+        );
+      },
+    );
+
+    test('signalUnknownCredential forwards arguments', () async {
+      final api = _RecordingHostApi();
+      final p = MethodChannelFlutterPasskeyService(hostApi: api);
+      await p.signalUnknownCredential(rpId: 'example.com', credentialId: 'cid');
+      expect(api.calls['signalUnknownCredential'], ['example.com', 'cid']);
+    });
+
+    test('signalAllAcceptedCredentials forwards arguments', () async {
+      final api = _RecordingHostApi();
+      final p = MethodChannelFlutterPasskeyService(hostApi: api);
+      await p.signalAllAcceptedCredentials(
+        rpId: 'example.com',
+        userId: 'uid',
+        allAcceptedCredentialIds: ['a', 'b'],
+      );
+      expect(api.calls['signalAllAcceptedCredentials'], [
+        'example.com',
+        'uid',
+        ['a', 'b'],
+      ]);
+    });
+
+    test('signalCurrentUserDetails forwards arguments', () async {
+      final api = _RecordingHostApi();
+      final p = MethodChannelFlutterPasskeyService(hostApi: api);
+      await p.signalCurrentUserDetails(
+        rpId: 'example.com',
+        userId: 'uid',
+        name: 'n',
+        displayName: 'dn',
+      );
+      expect(api.calls['signalCurrentUserDetails'], [
+        'example.com',
+        'uid',
+        'n',
+        'dn',
+      ]);
+    });
+
+    test(
+      'signalUnknownCredential unwraps PlatformException(details: PasskeyException)',
+      () async {
+        final p = MethodChannelFlutterPasskeyService(
+          hostApi: _ThrowingHostApi(
+            PlatformException(code: 'x', details: passkeyEx),
+          ),
+        );
+        await expectLater(
+          p.signalUnknownCredential(rpId: 'example.com', credentialId: 'cid'),
+          throwsA(same(passkeyEx)),
         );
       },
     );

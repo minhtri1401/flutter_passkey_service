@@ -1559,6 +1559,18 @@ protocol PasskeyHostApi {
   func getClientCapabilities() throws -> ClientCapabilities
   /// Registers a passkey conditionally (opportunistic create, no UI)
   func registerConditionally(options: RegisterGenerateOptionData, completion: @escaping (Result<CreatePasskeyResponseData, Error>) -> Void)
+  /// Tells the credential manager that [credentialId] is unknown to the relying
+  /// party (Signal API). Fire-and-forget hint: success only means the request
+  /// was well-formed. Ids are base64url.
+  func signalUnknownCredential(rpId: String, credentialId: String, completion: @escaping (Result<Void, Error>) -> Void)
+  /// Tells the credential manager which credentials the relying party still
+  /// accepts for [userId] (Signal API). Fire-and-forget hint: success only
+  /// means the request was well-formed. Ids are base64url.
+  func signalAllAcceptedCredentials(rpId: String, userId: String, allAcceptedCredentialIds: [String], completion: @escaping (Result<Void, Error>) -> Void)
+  /// Tells the credential manager the current name and display name of
+  /// [userId] (Signal API). Fire-and-forget hint: success only means the
+  /// request was well-formed. Ids are base64url.
+  func signalCurrentUserDetails(rpId: String, userId: String, name: String, displayName: String, completion: @escaping (Result<Void, Error>) -> Void)
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -1634,6 +1646,72 @@ class PasskeyHostApiSetup {
       }
     } else {
       registerConditionallyChannel.setMessageHandler(nil)
+    }
+    /// Tells the credential manager that [credentialId] is unknown to the relying
+    /// party (Signal API). Fire-and-forget hint: success only means the request
+    /// was well-formed. Ids are base64url.
+    let signalUnknownCredentialChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.signalUnknownCredential\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      signalUnknownCredentialChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let rpIdArg = args[0] as! String
+        let credentialIdArg = args[1] as! String
+        api.signalUnknownCredential(rpId: rpIdArg, credentialId: credentialIdArg) { result in
+          switch result {
+          case .success:
+            reply(wrapResult(nil))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      signalUnknownCredentialChannel.setMessageHandler(nil)
+    }
+    /// Tells the credential manager which credentials the relying party still
+    /// accepts for [userId] (Signal API). Fire-and-forget hint: success only
+    /// means the request was well-formed. Ids are base64url.
+    let signalAllAcceptedCredentialsChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.signalAllAcceptedCredentials\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      signalAllAcceptedCredentialsChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let rpIdArg = args[0] as! String
+        let userIdArg = args[1] as! String
+        let allAcceptedCredentialIdsArg = args[2] as! [String]
+        api.signalAllAcceptedCredentials(rpId: rpIdArg, userId: userIdArg, allAcceptedCredentialIds: allAcceptedCredentialIdsArg) { result in
+          switch result {
+          case .success:
+            reply(wrapResult(nil))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      signalAllAcceptedCredentialsChannel.setMessageHandler(nil)
+    }
+    /// Tells the credential manager the current name and display name of
+    /// [userId] (Signal API). Fire-and-forget hint: success only means the
+    /// request was well-formed. Ids are base64url.
+    let signalCurrentUserDetailsChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.signalCurrentUserDetails\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      signalCurrentUserDetailsChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let rpIdArg = args[0] as! String
+        let userIdArg = args[1] as! String
+        let nameArg = args[2] as! String
+        let displayNameArg = args[3] as! String
+        api.signalCurrentUserDetails(rpId: rpIdArg, userId: userIdArg, name: nameArg, displayName: displayNameArg) { result in
+          switch result {
+          case .success:
+            reply(wrapResult(nil))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      signalCurrentUserDetailsChannel.setMessageHandler(nil)
     }
   }
 }

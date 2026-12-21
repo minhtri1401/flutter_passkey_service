@@ -97,6 +97,26 @@ class PasskeyHostApiImpl: NSObject, PasskeyHostApi {
         service.registerConditionally(option: options, completion: completion)
     }
 
+    func signalUnknownCredential(rpId: String, credentialId: String, completion: @escaping (Result<Void, Error>) -> Void) {
+        completion(.failure(signalNotImplementedError("signalUnknownCredential")))
+    }
+
+    func signalAllAcceptedCredentials(rpId: String, userId: String, allAcceptedCredentialIds: [String], completion: @escaping (Result<Void, Error>) -> Void) {
+        completion(.failure(signalNotImplementedError("signalAllAcceptedCredentials")))
+    }
+
+    func signalCurrentUserDetails(rpId: String, userId: String, name: String, displayName: String, completion: @escaping (Result<Void, Error>) -> Void) {
+        completion(.failure(signalNotImplementedError("signalCurrentUserDetails")))
+    }
+
+    private func signalNotImplementedError(_ method: String) -> PigeonError {
+        pigeonError(PasskeyException(
+            errorType: .platformNotSupported,
+            message: "\(method) is not implemented yet",
+            details: "\(method) is not implemented on Darwin"
+        ))
+    }
+
     private func notSupportedError() -> PigeonError {
         pigeonError(PasskeyException(
             errorType: .platformNotSupported,

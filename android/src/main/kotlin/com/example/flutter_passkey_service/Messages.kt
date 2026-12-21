@@ -1671,6 +1671,24 @@ interface PasskeyHostApi {
   fun getClientCapabilities(): ClientCapabilities
   /** Registers a passkey conditionally (opportunistic create, no UI) */
   fun registerConditionally(options: RegisterGenerateOptionData, callback: (Result<CreatePasskeyResponseData>) -> Unit)
+  /**
+   * Tells the credential manager that [credentialId] is unknown to the relying
+   * party (Signal API). Fire-and-forget hint: success only means the request
+   * was well-formed. Ids are base64url.
+   */
+  fun signalUnknownCredential(rpId: String, credentialId: String, callback: (Result<Unit>) -> Unit)
+  /**
+   * Tells the credential manager which credentials the relying party still
+   * accepts for [userId] (Signal API). Fire-and-forget hint: success only
+   * means the request was well-formed. Ids are base64url.
+   */
+  fun signalAllAcceptedCredentials(rpId: String, userId: String, allAcceptedCredentialIds: List<String>, callback: (Result<Unit>) -> Unit)
+  /**
+   * Tells the credential manager the current name and display name of
+   * [userId] (Signal API). Fire-and-forget hint: success only means the
+   * request was well-formed. Ids are base64url.
+   */
+  fun signalCurrentUserDetails(rpId: String, userId: String, name: String, displayName: String, callback: (Result<Unit>) -> Unit)
 
   companion object {
     /** The codec used by PasskeyHostApi. */
@@ -1749,6 +1767,69 @@ interface PasskeyHostApi {
               } else {
                 val data = result.getOrNull()
                 reply.reply(MessagesPigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.signalUnknownCredential$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val rpIdArg = args[0] as String
+            val credentialIdArg = args[1] as String
+            api.signalUnknownCredential(rpIdArg, credentialIdArg) { result: Result<Unit> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(MessagesPigeonUtils.wrapError(error))
+              } else {
+                reply.reply(MessagesPigeonUtils.wrapResult(null))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.signalAllAcceptedCredentials$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val rpIdArg = args[0] as String
+            val userIdArg = args[1] as String
+            val allAcceptedCredentialIdsArg = args[2] as List<String>
+            api.signalAllAcceptedCredentials(rpIdArg, userIdArg, allAcceptedCredentialIdsArg) { result: Result<Unit> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(MessagesPigeonUtils.wrapError(error))
+              } else {
+                reply.reply(MessagesPigeonUtils.wrapResult(null))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.signalCurrentUserDetails$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val rpIdArg = args[0] as String
+            val userIdArg = args[1] as String
+            val nameArg = args[2] as String
+            val displayNameArg = args[3] as String
+            api.signalCurrentUserDetails(rpIdArg, userIdArg, nameArg, displayNameArg) { result: Result<Unit> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(MessagesPigeonUtils.wrapError(error))
+              } else {
+                reply.reply(MessagesPigeonUtils.wrapResult(null))
               }
             }
           }

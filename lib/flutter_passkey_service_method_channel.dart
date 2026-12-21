@@ -45,6 +45,37 @@ class MethodChannelFlutterPasskeyService extends FlutterPasskeyServicePlatform {
     RegisterGenerateOptionData options,
   ) => _unwrapPasskeyException(() => _hostApi.registerConditionally(options));
 
+  @override
+  Future<void> signalUnknownCredential({
+    required String rpId,
+    required String credentialId,
+  }) => _unwrapPasskeyException(
+    () => _hostApi.signalUnknownCredential(rpId, credentialId),
+  );
+
+  @override
+  Future<void> signalAllAcceptedCredentials({
+    required String rpId,
+    required String userId,
+    required List<String> allAcceptedCredentialIds,
+  }) => _unwrapPasskeyException(
+    () => _hostApi.signalAllAcceptedCredentials(
+      rpId,
+      userId,
+      allAcceptedCredentialIds,
+    ),
+  );
+
+  @override
+  Future<void> signalCurrentUserDetails({
+    required String rpId,
+    required String userId,
+    required String name,
+    required String displayName,
+  }) => _unwrapPasskeyException(
+    () => _hostApi.signalCurrentUserDetails(rpId, userId, name, displayName),
+  );
+
   /// Runs [call] and converts a `PlatformException` whose details carry a
   /// [PasskeyException] into that exception. Other errors pass through.
   Future<T> _unwrapPasskeyException<T>(Future<T> Function() call) async {

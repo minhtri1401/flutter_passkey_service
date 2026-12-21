@@ -2049,4 +2049,67 @@ class PasskeyHostApi {
     ;
     return pigeonVar_replyValue! as CreatePasskeyResponseData;
   }
+
+  /// Tells the credential manager that [credentialId] is unknown to the relying
+  /// party (Signal API). Fire-and-forget hint: success only means the request
+  /// was well-formed. Ids are base64url.
+  Future<void> signalUnknownCredential(String rpId, String credentialId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.signalUnknownCredential$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[rpId, credentialId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// Tells the credential manager which credentials the relying party still
+  /// accepts for [userId] (Signal API). Fire-and-forget hint: success only
+  /// means the request was well-formed. Ids are base64url.
+  Future<void> signalAllAcceptedCredentials(String rpId, String userId, List<String> allAcceptedCredentialIds) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.signalAllAcceptedCredentials$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[rpId, userId, allAcceptedCredentialIds]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// Tells the credential manager the current name and display name of
+  /// [userId] (Signal API). Fire-and-forget hint: success only means the
+  /// request was well-formed. Ids are base64url.
+  Future<void> signalCurrentUserDetails(String rpId, String userId, String name, String displayName) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.signalCurrentUserDetails$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[rpId, userId, name, displayName]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
 }

@@ -137,6 +137,33 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
         job.invokeOnCompletion { slot.finish(job) }
     }
 
+    override fun signalUnknownCredential(
+        rpId: String,
+        credentialId: String,
+        callback: (Result<Unit>) -> Unit
+    ) {
+        callback(Result.failure(notSupportedError("signalUnknownCredential")))
+    }
+
+    override fun signalAllAcceptedCredentials(
+        rpId: String,
+        userId: String,
+        allAcceptedCredentialIds: List<String>,
+        callback: (Result<Unit>) -> Unit
+    ) {
+        callback(Result.failure(notSupportedError("signalAllAcceptedCredentials")))
+    }
+
+    override fun signalCurrentUserDetails(
+        rpId: String,
+        userId: String,
+        name: String,
+        displayName: String,
+        callback: (Result<Unit>) -> Unit
+    ) {
+        callback(Result.failure(notSupportedError("signalCurrentUserDetails")))
+    }
+
     private fun notSupportedError(method: String): FlutterError {
         val flutterException = PasskeyException(
             errorType = PasskeyErrorType.PLATFORM_NOT_SUPPORTED,

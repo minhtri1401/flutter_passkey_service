@@ -600,6 +600,33 @@ abstract class PasskeyHostApi {
   CreatePasskeyResponseData registerConditionally(
     RegisterGenerateOptionData options,
   );
+
+  /// Tells the credential manager that [credentialId] is unknown to the relying
+  /// party (Signal API). Fire-and-forget hint: success only means the request
+  /// was well-formed. Ids are base64url.
+  @async
+  void signalUnknownCredential(String rpId, String credentialId);
+
+  /// Tells the credential manager which credentials the relying party still
+  /// accepts for [userId] (Signal API). Fire-and-forget hint: success only
+  /// means the request was well-formed. Ids are base64url.
+  @async
+  void signalAllAcceptedCredentials(
+    String rpId,
+    String userId,
+    List<String> allAcceptedCredentialIds,
+  );
+
+  /// Tells the credential manager the current name and display name of
+  /// [userId] (Signal API). Fire-and-forget hint: success only means the
+  /// request was well-formed. Ids are base64url.
+  @async
+  void signalCurrentUserDetails(
+    String rpId,
+    String userId,
+    String name,
+    String displayName,
+  );
 }
 
 /// WebAuthn PRF Extension Input payload
