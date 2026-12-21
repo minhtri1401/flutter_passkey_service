@@ -38,18 +38,27 @@ class FlutterPasskeyServiceWeb extends FlutterPasskeyServicePlatform {
     c?.abort();
   }
 
+  // Signals are not modal, so they neither abort a pending conditional
+  // request nor bump `_epoch`.
   @override
   Future<void> signalUnknownCredential({
     required String rpId,
     required String credentialId,
-  }) async => throw _signalNotImplemented('signalUnknownCredential');
+  }) => interop.callSignal('signalUnknownCredential', {
+    'rpId': rpId,
+    'credentialId': credentialId,
+  });
 
   @override
   Future<void> signalAllAcceptedCredentials({
     required String rpId,
     required String userId,
     required List<String> allAcceptedCredentialIds,
-  }) async => throw _signalNotImplemented('signalAllAcceptedCredentials');
+  }) => interop.callSignal('signalAllAcceptedCredentials', {
+    'rpId': rpId,
+    'userId': userId,
+    'allAcceptedCredentialIds': allAcceptedCredentialIds,
+  });
 
   @override
   Future<void> signalCurrentUserDetails({
@@ -57,13 +66,12 @@ class FlutterPasskeyServiceWeb extends FlutterPasskeyServicePlatform {
     required String userId,
     required String name,
     required String displayName,
-  }) async => throw _signalNotImplemented('signalCurrentUserDetails');
-
-  PasskeyException _signalNotImplemented(String method) => PasskeyException(
-    errorType: PasskeyErrorType.platformNotSupported,
-    message: '$method is not implemented on web yet',
-    details: '',
-  );
+  }) => interop.callSignal('signalCurrentUserDetails', {
+    'rpId': rpId,
+    'userId': userId,
+    'name': name,
+    'displayName': displayName,
+  });
 
   /// Creates a passkey through `navigator.credentials.create`.
   ///

@@ -460,9 +460,27 @@ void main() {
         ],
       };
       expected.forEach((name, types) {
-        for (final op in WebAuthnOp.values) {
+        for (final op in WebAuthnOp.values.where(
+          (o) => o != WebAuthnOp.signal,
+        )) {
           expect(map(name, op), types[op.index], reason: '$name / $op');
         }
+      });
+    });
+
+    test('signal op maps only Security/NotSupported/TypeError', () {
+      const expected = {
+        'SecurityError': PasskeyErrorType.securityViolation,
+        'NotSupportedError': PasskeyErrorType.operationNotSupported,
+        'TypeError': PasskeyErrorType.invalidParameters,
+        'NotAllowedError': PasskeyErrorType.webauthnError,
+        'AbortError': PasskeyErrorType.webauthnError,
+        'InvalidStateError': PasskeyErrorType.webauthnError,
+        'EncodingError': PasskeyErrorType.webauthnError,
+        'WeirdError': PasskeyErrorType.webauthnError,
+      };
+      expected.forEach((name, type) {
+        expect(map(name, WebAuthnOp.signal), type, reason: name);
       });
     });
 

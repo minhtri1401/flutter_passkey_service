@@ -344,6 +344,27 @@ Future<T> _finish<T>(
   }
 }
 
+/// Calls the static `PublicKeyCredential.<method>(args)` Signal API function
+/// and awaits its promise. Signals are not modal: no UI, no user activation.
+///
+/// Throws [PasskeyErrorType.platformNotSupported] when the browser lacks
+/// `PublicKeyCredential` or [method].
+Future<void> callSignal(String method, Map<String, Object?> args) async {
+  final pkc = _publicKeyCredentialCtor();
+  if (pkc == null || !_hasFunction(pkc, method)) {
+    throw PasskeyException(
+      errorType: PasskeyErrorType.platformNotSupported,
+      message: '$method is not supported by this browser',
+      details: method,
+    );
+  }
+  try {
+    await pkc.callMethod<JSPromise<JSAny?>>(method.toJS, args.jsify()).toDart;
+  } catch (e) {
+    throw toPasskeyException(e, WebAuthnOp.signal);
+  }
+}
+
 bool? _bool(JSAny? v) => v.isDefinedAndNotNull && v.isA<JSBoolean>()
     ? (v as JSBoolean).toDart
     : null;

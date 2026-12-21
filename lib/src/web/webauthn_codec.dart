@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import '../../pigeons/messages.g.dart';
 
 /// Which WebAuthn call produced a DOMException (affects error mapping).
-enum WebAuthnOp { create, get, conditionalCreate }
+enum WebAuthnOp { create, get, conditionalCreate, signal }
 
 /// Pure-Dart WebAuthn JSON codec (no JS interop, runs on the Dart VM).
 ///
@@ -362,6 +362,21 @@ final class WebAuthnCodec {
     String message, {
     required WebAuthnOp op,
   }) {
+    if (op == WebAuthnOp.signal) {
+      // Signals are fire-and-forget hints: no user prompt, so NotAllowedError
+      // and AbortError carry no cancellation meaning.
+      final signalType = switch (name) {
+        'SecurityError' => PasskeyErrorType.securityViolation,
+        'NotSupportedError' => PasskeyErrorType.operationNotSupported,
+        'TypeError' => PasskeyErrorType.invalidParameters,
+        _ => PasskeyErrorType.webauthnError,
+      };
+      return PasskeyException(
+        errorType: signalType,
+        message: message,
+        details: name,
+      );
+    }
     final conditional = op == WebAuthnOp.conditionalCreate;
     final PasskeyErrorType type;
     switch (name) {
