@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### ⚠️ Breaking
-- **Android toolchain:** the plugin's Android module now compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain. It no longer applies `kotlin-android` itself; it relies on AGP 9 built-in Kotlin or on Flutter's Gradle plugin applying it. Apps need JDK 17+ and Flutter 3.44.0 or newer. The example and CI build with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20.
+- **Android toolchain:** the plugin's Android module now compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain. It no longer applies `kotlin-android` itself; it relies on AGP 9 built-in Kotlin or on Flutter's Gradle plugin applying it. Apps need JDK 17+ and Flutter 3.44.0 or newer. The example app builds with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20.
 
 - **Possible break:** `PasskeyErrorType.conditionalCreateNotPerformed` is a new enum case. Exhaustive `switch` statements over `PasskeyErrorType` without a `default` branch will stop compiling. Later changes may add more cases to this list.
 
