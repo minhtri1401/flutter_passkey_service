@@ -2,18 +2,22 @@ package com.example.flutter_passkey_service
 
 import android.app.Activity
 import android.content.Context
+import android.os.Build
 import androidx.credentials.CredentialManager
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val credentialManager = CredentialManager.create(context)
     private val passkeyService = PasskeyAuthServiceImpl(credentialManager)
     private val exceptionHandler = PasskeyExceptionHandler()
+    private val slot = PendingRequestSlot()
     private var activity: Activity? = null
     
     fun setActivity(activity: Activity?) {
@@ -30,6 +34,7 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
         options: RegisterGenerateOptionData,
         callback: (Result<CreatePasskeyResponseData>) -> Unit
     ) {
+        slot.beforeModal()
         scope.launch {
             try {
                 // Get the current activity context
@@ -69,6 +74,7 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
         request: AuthGenerateOptionResponseData,
         callback: (Result<GetPasskeyAuthenticationResponseData>) -> Unit
     ) {
+        slot.beforeModal()
         scope.launch {
             try {
                 // Get the current activity context
@@ -98,21 +104,37 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
         }
     }
     
-    /**
-     * Stub: real implementation comes in a later task.
-     */
-    override fun getClientCapabilities(): ClientCapabilities {
-        throw notSupportedError("getClientCapabilities")
-    }
+    override fun getClientCapabilities(): ClientCapabilities =
+        PasskeyCapabilities.compute(Build.VERSION.SDK_INT)
 
     /**
-     * Stub: real implementation comes in a later task.
+     * Conditional create. Runs in its own cancellable job; a later modal request or another
+     * conditional request cancels it, which completes the callback with
+     * CONDITIONAL_CREATE_NOT_PERFORMED. The callback is invoked exactly once.
      */
     override fun registerConditionally(
         options: RegisterGenerateOptionData,
         callback: (Result<CreatePasskeyResponseData>) -> Unit
     ) {
-        callback(Result.failure(notSupportedError("registerConditionally")))
+        val replied = AtomicBoolean(false)
+        fun reply(result: Result<CreatePasskeyResponseData>) {
+            if (replied.compareAndSet(false, true)) callback(result)
+        }
+        // ATOMIC: the body always starts, even if cancelled before first dispatch,
+        // so the callback is never dropped.
+        val job = scope.launch(start = CoroutineStart.ATOMIC) {
+            try {
+                val activityContext = getCurrentActivity() ?: throw IllegalStateException("No active activity found")
+                passkeyService.registerConditionally(options, activityContext).collect { result ->
+                    reply(Result.success(result))
+                }
+            } catch (e: Throwable) {
+                val handled = exceptionHandler.handleConditionalCreateException(e)
+                reply(Result.failure(FlutterError("PASSKEY_ERROR", handled.message, handled.passkeyException)))
+            }
+        }
+        slot.startConditional(job)
+        job.invokeOnCompletion { slot.finish(job) }
     }
 
     private fun notSupportedError(method: String): FlutterError {

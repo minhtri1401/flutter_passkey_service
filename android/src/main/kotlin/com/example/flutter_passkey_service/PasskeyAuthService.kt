@@ -148,6 +148,16 @@ interface PasskeyAuthService {
         option: RegisterGenerateOptionData,
         activityContext: Context
     ): Flow<CreatePasskeyResponseData>
+
+    /**
+     * Conditional (opportunistic) passkey creation: no UI is forced; the provider decides
+     * whether to create the passkey. Failures are mapped by
+     * [PasskeyExceptionHandler.handleConditionalCreateException].
+     */
+    fun registerConditionally(
+        option: RegisterGenerateOptionData,
+        activityContext: Context
+    ): Flow<CreatePasskeyResponseData>
 }
 
 
@@ -185,6 +195,27 @@ class PasskeyAuthServiceImpl(private val credentialManager: CredentialManager) :
             emit(PasskeyJson.parseGetResponse(cred.authenticationResponseJson))
         } catch (e: Exception) {
             throw exceptionHandler.handleAuthenticationException(e)
+        }
+    }
+
+    override fun registerConditionally(
+        option: RegisterGenerateOptionData,
+        activityContext: Context
+    ): Flow<CreatePasskeyResponseData> = flow {
+        try {
+            val request = CreatePublicKeyCredentialRequest(
+                requestJson = PasskeyJson.buildCreateRequestJson(option),
+                clientDataHash = null,
+                preferImmediatelyAvailableCredentials = false,
+                origin = null,
+                isAutoSelectAllowed = false,
+                isConditional = true,
+            )
+            val response = credentialManager.createCredential(activityContext, request)
+            val responseJson = (response as CreatePublicKeyCredentialResponse).registrationResponseJson
+            emit(PasskeyJson.parseCreateResponse(responseJson, option.user.name))
+        } catch (e: Throwable) {
+            throw exceptionHandler.handleConditionalCreateException(e)
         }
     }
 }

@@ -117,6 +117,30 @@ class PasskeyExceptionHandler {
     }
 
     /**
+     * Handles failures of a conditional create. Everything except invalid parameters means
+     * the conditional create was not performed (cancelled, no provider option, not allowed, ...).
+     */
+    fun handleConditionalCreateException(exception: Throwable): PasskeyOperationException {
+        return when (exception) {
+            is PasskeyOperationException -> exception
+
+            is IllegalArgumentException -> PasskeyOperationException(
+                errorType = PasskeyErrorType.INVALID_PARAMETERS,
+                message = "Invalid input parameters provided for conditional passkey registration",
+                details = exception.message ?: "",
+                cause = exception
+            )
+
+            else -> PasskeyOperationException(
+                errorType = PasskeyErrorType.CONDITIONAL_CREATE_NOT_PERFORMED,
+                message = "Conditional passkey creation was not performed",
+                details = exception.message ?: "",
+                cause = exception
+            )
+        }
+    }
+
+    /**
      * Handles exceptions thrown during passkey authentication operations.
      *
      * @param exception The exception thrown during authentication
