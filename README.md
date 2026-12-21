@@ -429,8 +429,8 @@ Facts below were checked against each package's pub.dev page on 2026-10-03. Veri
 | largeBlob extension | Yes (iOS 17+, macOS 14+, Android) | Not documented on pub.dev as of 2026-10 | n/a |
 | Server JSON helpers | `createRegistrationOptionsFromJson` / `createAuthenticationOptionsFromJson` | Typed request objects | n/a |
 | Platform channel | Pigeon (generated, type-safe) | Federated plugin | Federated plugin |
-| Security keys | Yes on iOS / macOS (see [guide](./doc/guides/capabilities-and-security-keys.md)); Android via the provider | Not documented on pub.dev as of 2026-10 | n/a |
-| Conditional create | Yes (iOS 18+, macOS 15+, Android, browsers that report `conditionalCreate`) | Not documented on pub.dev as of 2026-10 | n/a |
+| Security keys | Yes on iOS / macOS (see [guide](./doc/guides/capabilities-and-security-keys.md)); Android via the provider | Not checked | n/a |
+| Conditional create | Yes (iOS 18+, macOS 15+, Android, browsers that report `conditionalCreate`) | Not checked | n/a |
 | Signal API | Yes (iOS 26.0+, macOS 26.0+, Android, browsers that expose `PublicKeyCredential.signal*`) | Not checked | n/a |
 | License | MIT | BSD-3-Clause | BSD-3-Clause |
 
