@@ -19,8 +19,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   meta: ^1.17.0
   plugin_platform_interface: ^2.0.2
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:
@@ -54,6 +57,9 @@ flutter:
       macos:
         pluginClass: FlutterPasskeyServicePlugin
         sharedDarwinSource: true
+      web:
+        pluginClass: FlutterPasskeyServiceWeb
+        fileName: flutter_passkey_service_web.dart
 
   # To add assets to your plugin package, add an assets section, like this:
   # assets:
