@@ -109,6 +109,22 @@ class PasskeyHostApiImpl: NSObject, PasskeyHostApi {
         CredentialSignaler.signalCurrentUserDetails(rpId: rpId, userId: userId, name: name, displayName: displayName, completion: completion)
     }
 
+    func signIn(passkey: AuthGenerateOptionResponseData?, password: Bool, completion: @escaping (Result<SignInResponse, Error>) -> Void) {
+        completion(.failure(passwordNotImplementedError("signIn")))
+    }
+
+    func savePassword(request: SavePasswordRequest, completion: @escaping (Result<Void, Error>) -> Void) {
+        completion(.failure(passwordNotImplementedError("savePassword")))
+    }
+
+    private func passwordNotImplementedError(_ method: String) -> PigeonError {
+        pigeonError(PasskeyException(
+            errorType: .platformNotSupported,
+            message: "\(method) is not implemented yet",
+            details: "\(method) is not implemented on Darwin"
+        ))
+    }
+
     private func notSupportedError() -> PigeonError {
         pigeonError(PasskeyException(
             errorType: .platformNotSupported,

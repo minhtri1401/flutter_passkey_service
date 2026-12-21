@@ -97,4 +97,19 @@ abstract class FlutterPasskeyServicePlatform extends PlatformInterface {
       'signalCurrentUserDetails() has not been implemented.',
     );
   }
+
+  /// Shows the credential picker for a passkey ([passkey] options) and/or a
+  /// saved password ([password] true). Exactly one field of the response is
+  /// set on success.
+  Future<SignInResponse> signIn({
+    AuthGenerateOptionResponseData? passkey,
+    required bool password,
+  }) {
+    throw UnimplementedError('signIn() has not been implemented.');
+  }
+
+  /// Saves a password credential to the platform credential manager.
+  Future<void> savePassword(SavePasswordRequest request) {
+    throw UnimplementedError('savePassword() has not been implemented.');
+  }
 }

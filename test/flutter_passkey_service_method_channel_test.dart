@@ -59,6 +59,15 @@ class _ThrowingHostApi implements PasskeyHostApi {
   ) async => throw error;
 
   @override
+  Future<SignInResponse> signIn(
+    AuthGenerateOptionResponseData? passkey,
+    bool password,
+  ) async => throw error;
+
+  @override
+  Future<void> savePassword(SavePasswordRequest request) async => throw error;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -91,6 +100,22 @@ class _RecordingHostApi implements PasskeyHostApi {
     String displayName,
   ) async {
     calls['signalCurrentUserDetails'] = [rpId, userId, name, displayName];
+  }
+
+  SignInResponse? signInResult;
+
+  @override
+  Future<SignInResponse> signIn(
+    AuthGenerateOptionResponseData? passkey,
+    bool password,
+  ) async {
+    calls['signIn'] = [passkey, password];
+    return signInResult!;
+  }
+
+  @override
+  Future<void> savePassword(SavePasswordRequest request) async {
+    calls['savePassword'] = [request];
   }
 
   @override
@@ -249,6 +274,80 @@ void hostApiErrorTests() {
         );
         await expectLater(
           p.signalUnknownCredential(rpId: 'example.com', credentialId: 'cid'),
+          throwsA(same(passkeyEx)),
+        );
+      },
+    );
+
+    test('signIn returns passkey-only response', () async {
+      final api = _RecordingHostApi();
+      final pk = GetPasskeyAuthenticationResponseData(
+        id: 'id',
+        rawId: 'raw',
+        response: GetPasskeyAuthenticationResponse(
+          clientDataJSON: 'c',
+          authenticatorData: 'a',
+          signature: 's',
+        ),
+        type: 'public-key',
+      );
+      api.signInResult = SignInResponse(passkey: pk);
+      final p = MethodChannelFlutterPasskeyService(hostApi: api);
+      final r = await p.signIn(passkey: authOptions, password: false);
+      expect(r.passkey, same(pk));
+      expect(r.password, isNull);
+      expect(api.calls['signIn'], [authOptions, false]);
+    });
+
+    test('signIn returns password-only response', () async {
+      final api = _RecordingHostApi();
+      api.signInResult = SignInResponse(
+        password: PasswordCredentialData(username: 'u', password: 'p'),
+      );
+      final p = MethodChannelFlutterPasskeyService(hostApi: api);
+      final r = await p.signIn(password: true);
+      expect(r.passkey, isNull);
+      expect(r.password?.username, 'u');
+      expect(r.password?.password, 'p');
+      expect(api.calls['signIn'], [null, true]);
+    });
+
+    test('savePassword forwards the request', () async {
+      final api = _RecordingHostApi();
+      final p = MethodChannelFlutterPasskeyService(hostApi: api);
+      final req = SavePasswordRequest(
+        username: 'u',
+        password: 'p',
+        domain: 'example.com',
+      );
+      await p.savePassword(req);
+      expect(api.calls['savePassword'], [req]);
+    });
+
+    test(
+      'signIn unwraps PlatformException(details: PasskeyException)',
+      () async {
+        final p = MethodChannelFlutterPasskeyService(
+          hostApi: _ThrowingHostApi(
+            PlatformException(code: 'x', details: passkeyEx),
+          ),
+        );
+        await expectLater(p.signIn(password: true), throwsA(same(passkeyEx)));
+      },
+    );
+
+    test(
+      'savePassword unwraps PlatformException(details: PasskeyException)',
+      () async {
+        final p = MethodChannelFlutterPasskeyService(
+          hostApi: _ThrowingHostApi(
+            PlatformException(code: 'x', details: passkeyEx),
+          ),
+        );
+        await expectLater(
+          p.savePassword(
+            SavePasswordRequest(username: 'u', password: 'p', domain: 'd'),
+          ),
           throwsA(same(passkeyEx)),
         );
       },

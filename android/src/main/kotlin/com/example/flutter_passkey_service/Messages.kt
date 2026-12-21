@@ -807,6 +807,126 @@ data class GetPasskeyAuthenticationResponse (
 }
 
 /**
+ * A username/password pair returned by the credential manager.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class PasswordCredentialData (
+  /** Account username */
+  val username: String,
+  /** Account password */
+  val password: String
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PasswordCredentialData {
+      val username = pigeonVar_list[0] as String
+      val password = pigeonVar_list[1] as String
+      return PasswordCredentialData(username, password)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      username,
+      password,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other !is PasswordCredentialData) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    return MessagesPigeonUtils.deepEquals(toList(), other.toList())  }
+
+  override fun hashCode(): Int = toList().hashCode()
+}
+
+/**
+ * Result of a combined sign-in request. Flat on purpose: exactly one of
+ * [passkey] or [password] is non-null on success.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class SignInResponse (
+  /** Set when the user picked a passkey */
+  val passkey: GetPasskeyAuthenticationResponseData? = null,
+  /** Set when the user picked a saved password */
+  val password: PasswordCredentialData? = null
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): SignInResponse {
+      val passkey = pigeonVar_list[0] as GetPasskeyAuthenticationResponseData?
+      val password = pigeonVar_list[1] as PasswordCredentialData?
+      return SignInResponse(passkey, password)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      passkey,
+      password,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other !is SignInResponse) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    return MessagesPigeonUtils.deepEquals(toList(), other.toList())  }
+
+  override fun hashCode(): Int = toList().hashCode()
+}
+
+/**
+ * Request to save a password credential.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class SavePasswordRequest (
+  /** Account username */
+  val username: String,
+  /** Account password */
+  val password: String,
+  /** Domain the credential belongs to */
+  val domain: String,
+  /** Optional display title for the credential */
+  val title: String? = null
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): SavePasswordRequest {
+      val username = pigeonVar_list[0] as String
+      val password = pigeonVar_list[1] as String
+      val domain = pigeonVar_list[2] as String
+      val title = pigeonVar_list[3] as String?
+      return SavePasswordRequest(username, password, domain, title)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      username,
+      password,
+      domain,
+      title,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other !is SavePasswordRequest) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    return MessagesPigeonUtils.deepEquals(toList(), other.toList())  }
+
+  override fun hashCode(): Int = toList().hashCode()
+}
+
+/**
  * Represents the data for generating registration options
  *
  * Generated class from Pigeon that represents data sent in messages.
@@ -1462,70 +1582,85 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
       }
       144.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          RegisterGenerateOptionData.fromList(it)
+          PasswordCredentialData.fromList(it)
         }
       }
       145.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          RegisterGenerateOptionExcludeCredential.fromList(it)
+          SignInResponse.fromList(it)
         }
       }
       146.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          RegisterGenerateOptionRp.fromList(it)
+          SavePasswordRequest.fromList(it)
         }
       }
       147.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          RegisterGenerateOptionUser.fromList(it)
+          RegisterGenerateOptionData.fromList(it)
         }
       }
       148.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          RegisterGenerateOptionPublicKeyParams.fromList(it)
+          RegisterGenerateOptionExcludeCredential.fromList(it)
         }
       }
       149.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          RegisterGenerateOptionAuthenticatorSelection.fromList(it)
+          RegisterGenerateOptionRp.fromList(it)
         }
       }
       150.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          RegisterGenerateOptionExtension.fromList(it)
+          RegisterGenerateOptionUser.fromList(it)
         }
       }
       151.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          RegisterVerifyResponse.fromList(it)
+          RegisterGenerateOptionPublicKeyParams.fromList(it)
         }
       }
       152.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          PrfExtensionInput.fromList(it)
+          RegisterGenerateOptionAuthenticatorSelection.fromList(it)
         }
       }
       153.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          PrfExtensionOutput.fromList(it)
+          RegisterGenerateOptionExtension.fromList(it)
         }
       }
       154.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          LargeBlobExtensionRegistrationInput.fromList(it)
+          RegisterVerifyResponse.fromList(it)
         }
       }
       155.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          LargeBlobExtensionRegistrationOutput.fromList(it)
+          PrfExtensionInput.fromList(it)
         }
       }
       156.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          LargeBlobExtensionAuthInput.fromList(it)
+          PrfExtensionOutput.fromList(it)
         }
       }
       157.toByte() -> {
+        return (readValue(buffer) as? List<Any?>)?.let {
+          LargeBlobExtensionRegistrationInput.fromList(it)
+        }
+      }
+      158.toByte() -> {
+        return (readValue(buffer) as? List<Any?>)?.let {
+          LargeBlobExtensionRegistrationOutput.fromList(it)
+        }
+      }
+      159.toByte() -> {
+        return (readValue(buffer) as? List<Any?>)?.let {
+          LargeBlobExtensionAuthInput.fromList(it)
+        }
+      }
+      160.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
           LargeBlobExtensionAuthOutput.fromList(it)
         }
@@ -1595,60 +1730,72 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         stream.write(143)
         writeValue(stream, value.toList())
       }
-      is RegisterGenerateOptionData -> {
+      is PasswordCredentialData -> {
         stream.write(144)
         writeValue(stream, value.toList())
       }
-      is RegisterGenerateOptionExcludeCredential -> {
+      is SignInResponse -> {
         stream.write(145)
         writeValue(stream, value.toList())
       }
-      is RegisterGenerateOptionRp -> {
+      is SavePasswordRequest -> {
         stream.write(146)
         writeValue(stream, value.toList())
       }
-      is RegisterGenerateOptionUser -> {
+      is RegisterGenerateOptionData -> {
         stream.write(147)
         writeValue(stream, value.toList())
       }
-      is RegisterGenerateOptionPublicKeyParams -> {
+      is RegisterGenerateOptionExcludeCredential -> {
         stream.write(148)
         writeValue(stream, value.toList())
       }
-      is RegisterGenerateOptionAuthenticatorSelection -> {
+      is RegisterGenerateOptionRp -> {
         stream.write(149)
         writeValue(stream, value.toList())
       }
-      is RegisterGenerateOptionExtension -> {
+      is RegisterGenerateOptionUser -> {
         stream.write(150)
         writeValue(stream, value.toList())
       }
-      is RegisterVerifyResponse -> {
+      is RegisterGenerateOptionPublicKeyParams -> {
         stream.write(151)
         writeValue(stream, value.toList())
       }
-      is PrfExtensionInput -> {
+      is RegisterGenerateOptionAuthenticatorSelection -> {
         stream.write(152)
         writeValue(stream, value.toList())
       }
-      is PrfExtensionOutput -> {
+      is RegisterGenerateOptionExtension -> {
         stream.write(153)
         writeValue(stream, value.toList())
       }
-      is LargeBlobExtensionRegistrationInput -> {
+      is RegisterVerifyResponse -> {
         stream.write(154)
         writeValue(stream, value.toList())
       }
-      is LargeBlobExtensionRegistrationOutput -> {
+      is PrfExtensionInput -> {
         stream.write(155)
         writeValue(stream, value.toList())
       }
-      is LargeBlobExtensionAuthInput -> {
+      is PrfExtensionOutput -> {
         stream.write(156)
         writeValue(stream, value.toList())
       }
-      is LargeBlobExtensionAuthOutput -> {
+      is LargeBlobExtensionRegistrationInput -> {
         stream.write(157)
+        writeValue(stream, value.toList())
+      }
+      is LargeBlobExtensionRegistrationOutput -> {
+        stream.write(158)
+        writeValue(stream, value.toList())
+      }
+      is LargeBlobExtensionAuthInput -> {
+        stream.write(159)
+        writeValue(stream, value.toList())
+      }
+      is LargeBlobExtensionAuthOutput -> {
+        stream.write(160)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -1689,6 +1836,14 @@ interface PasskeyHostApi {
    * request was well-formed. Ids are base64url.
    */
   fun signalCurrentUserDetails(rpId: String, userId: String, name: String, displayName: String, callback: (Result<Unit>) -> Unit)
+  /**
+   * Shows the credential picker for a passkey and/or a saved password. Pass
+   * [passkey] options to offer passkeys, and [password] true to offer saved
+   * passwords. Exactly one of the response fields is set on success.
+   */
+  fun signIn(passkey: AuthGenerateOptionResponseData?, password: Boolean, callback: (Result<SignInResponse>) -> Unit)
+  /** Saves a password credential to the platform credential manager. */
+  fun savePassword(request: SavePasswordRequest, callback: (Result<Unit>) -> Unit)
 
   companion object {
     /** The codec used by PasskeyHostApi. */
@@ -1825,6 +1980,46 @@ interface PasskeyHostApi {
             val nameArg = args[2] as String
             val displayNameArg = args[3] as String
             api.signalCurrentUserDetails(rpIdArg, userIdArg, nameArg, displayNameArg) { result: Result<Unit> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(MessagesPigeonUtils.wrapError(error))
+              } else {
+                reply.reply(MessagesPigeonUtils.wrapResult(null))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.signIn$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val passkeyArg = args[0] as AuthGenerateOptionResponseData?
+            val passwordArg = args[1] as Boolean
+            api.signIn(passkeyArg, passwordArg) { result: Result<SignInResponse> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(MessagesPigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(MessagesPigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.savePassword$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val requestArg = args[0] as SavePasswordRequest
+            api.savePassword(requestArg) { result: Result<Unit> ->
               val error = result.exceptionOrNull()
               if (error != null) {
                 reply.reply(MessagesPigeonUtils.wrapError(error))

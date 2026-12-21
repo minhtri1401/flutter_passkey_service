@@ -172,6 +172,30 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
         )
     }
 
+    override fun signIn(
+        passkey: AuthGenerateOptionResponseData?,
+        password: Boolean,
+        callback: (Result<SignInResponse>) -> Unit
+    ) {
+        callback(Result.failure(notSupportedError("signIn")))
+    }
+
+    override fun savePassword(
+        request: SavePasswordRequest,
+        callback: (Result<Unit>) -> Unit
+    ) {
+        callback(Result.failure(notSupportedError("savePassword")))
+    }
+
+    private fun notSupportedError(method: String): FlutterError {
+        val flutterException = PasskeyException(
+            errorType = PasskeyErrorType.PLATFORM_NOT_SUPPORTED,
+            message = "$method is not implemented yet",
+            details = "$method is not implemented on Android"
+        )
+        return FlutterError("PASSKEY_ERROR", flutterException.message, flutterException)
+    }
+
     /** Signals are not modal and need no Activity; the callback is invoked exactly once. */
     private fun runSignal(
         callback: (Result<Unit>) -> Unit,

@@ -73,6 +73,22 @@ class FlutterPasskeyServiceWeb extends FlutterPasskeyServicePlatform {
     'displayName': displayName,
   });
 
+  @override
+  Future<SignInResponse> signIn({
+    AuthGenerateOptionResponseData? passkey,
+    required bool password,
+  }) async => throw _passwordNotImplemented('signIn');
+
+  @override
+  Future<void> savePassword(SavePasswordRequest request) async =>
+      throw _passwordNotImplemented('savePassword');
+
+  PasskeyException _passwordNotImplemented(String method) => PasskeyException(
+    errorType: PasskeyErrorType.platformNotSupported,
+    message: '$method is not implemented on web yet',
+    details: '',
+  );
+
   /// Creates a passkey through `navigator.credentials.create`.
   ///
   /// Aborts a pending [registerConditionally] request first.

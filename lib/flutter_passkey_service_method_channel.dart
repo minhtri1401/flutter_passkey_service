@@ -76,6 +76,16 @@ class MethodChannelFlutterPasskeyService extends FlutterPasskeyServicePlatform {
     () => _hostApi.signalCurrentUserDetails(rpId, userId, name, displayName),
   );
 
+  @override
+  Future<SignInResponse> signIn({
+    AuthGenerateOptionResponseData? passkey,
+    required bool password,
+  }) => _unwrapPasskeyException(() => _hostApi.signIn(passkey, password));
+
+  @override
+  Future<void> savePassword(SavePasswordRequest request) =>
+      _unwrapPasskeyException(() => _hostApi.savePassword(request));
+
   /// Runs [call] and converts a `PlatformException` whose details carry a
   /// [PasskeyException] into that exception. Other errors pass through.
   Future<T> _unwrapPasskeyException<T>(Future<T> Function() call) async {

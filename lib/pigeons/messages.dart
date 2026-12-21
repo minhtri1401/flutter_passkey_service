@@ -410,6 +410,51 @@ class GetPasskeyAuthenticationResponse {
   String? userHandle;
 }
 
+/// A username/password pair returned by the credential manager.
+class PasswordCredentialData {
+  PasswordCredentialData({required this.username, required this.password});
+
+  /// Account username
+  String username;
+
+  /// Account password
+  String password;
+}
+
+/// Result of a combined sign-in request. Flat on purpose: exactly one of
+/// [passkey] or [password] is non-null on success.
+class SignInResponse {
+  SignInResponse({this.passkey, this.password});
+
+  /// Set when the user picked a passkey
+  GetPasskeyAuthenticationResponseData? passkey;
+
+  /// Set when the user picked a saved password
+  PasswordCredentialData? password;
+}
+
+/// Request to save a password credential.
+class SavePasswordRequest {
+  SavePasswordRequest({
+    required this.username,
+    required this.password,
+    required this.domain,
+    this.title,
+  });
+
+  /// Account username
+  String username;
+
+  /// Account password
+  String password;
+
+  /// Domain the credential belongs to
+  String domain;
+
+  /// Optional display title for the credential
+  String? title;
+}
+
 /// Represents the data for generating registration options
 class RegisterGenerateOptionData {
   RegisterGenerateOptionData({
@@ -545,7 +590,11 @@ class RegisterGenerateOptionAuthenticatorSelection {
 
 /// Represents extensions for registration
 class RegisterGenerateOptionExtension {
-  RegisterGenerateOptionExtension({required this.credProps, this.prf, this.largeBlob});
+  RegisterGenerateOptionExtension({
+    required this.credProps,
+    this.prf,
+    this.largeBlob,
+  });
 
   /// Credential properties extension
   bool credProps;
@@ -627,6 +676,16 @@ abstract class PasskeyHostApi {
     String name,
     String displayName,
   );
+
+  /// Shows the credential picker for a passkey and/or a saved password. Pass
+  /// [passkey] options to offer passkeys, and [password] true to offer saved
+  /// passwords. Exactly one of the response fields is set on success.
+  @async
+  SignInResponse signIn(AuthGenerateOptionResponseData? passkey, bool password);
+
+  /// Saves a password credential to the platform credential manager.
+  @async
+  void savePassword(SavePasswordRequest request);
 }
 
 /// WebAuthn PRF Extension Input payload
