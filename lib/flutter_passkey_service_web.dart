@@ -3,6 +3,7 @@ import 'package:web/web.dart' as web;
 
 import 'flutter_passkey_service_platform_interface.dart';
 import 'pigeons/messages.g.dart';
+import 'src/web/webauthn_interop.dart' as interop;
 
 /// Flutter Web implementation of [FlutterPasskeyServicePlatform].
 ///
@@ -28,15 +29,23 @@ class FlutterPasskeyServiceWeb extends FlutterPasskeyServicePlatform {
     ),
   );
 
+  /// Creates a passkey through `navigator.credentials.create`.
+  ///
+  /// `preferImmediatelyAvailableCredentials` has no web equivalent and is
+  /// ignored.
   @override
   Future<CreatePasskeyResponseData> register(
     RegisterGenerateOptionData options,
-  ) => _notImplemented('register');
+  ) => interop.createCredential(options);
 
+  /// Authenticates through `navigator.credentials.get`.
+  ///
+  /// `preferImmediatelyAvailableCredentials` has no web equivalent and is
+  /// ignored.
   @override
   Future<GetPasskeyAuthenticationResponseData> authenticate(
     AuthGenerateOptionResponseData request,
-  ) => _notImplemented('authenticate');
+  ) => interop.getCredential(request);
 
   @override
   Future<ClientCapabilities> getClientCapabilities() =>

@@ -1,6 +1,9 @@
 @TestOn('browser')
 library;
 
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+
 import 'package:flutter_passkey_service/flutter_passkey_service_platform_interface.dart';
 import 'package:flutter_passkey_service/flutter_passkey_service_web.dart';
 import 'package:flutter_passkey_service/pigeons/messages.g.dart';
@@ -16,27 +19,33 @@ void main() {
     );
   });
 
-  test('register throws platformNotSupported until implemented', () async {
-    FlutterPasskeyServiceWeb.registerWith(webPluginRegistrar);
-    await expectLater(
-      FlutterPasskeyServicePlatform.instance.register(
-        RegisterGenerateOptionData(
-          challenge: 'c',
-          rp: RegisterGenerateOptionRp(name: 'x', id: 'localhost'),
-          user: RegisterGenerateOptionUser(id: 'u', name: 'n'),
-          pubKeyCredParams: [],
-          attestation: 'none',
-          excludeCredentials: [],
-          extensions: RegisterGenerateOptionExtension(credProps: false),
+  test(
+    'register throws platformNotSupported without PublicKeyCredential',
+    () async {
+      final original = globalContext['PublicKeyCredential'];
+      globalContext['PublicKeyCredential'] = null;
+      addTearDown(() => globalContext['PublicKeyCredential'] = original);
+      FlutterPasskeyServiceWeb.registerWith(webPluginRegistrar);
+      await expectLater(
+        FlutterPasskeyServicePlatform.instance.register(
+          RegisterGenerateOptionData(
+            challenge: 'c',
+            rp: RegisterGenerateOptionRp(name: 'x', id: 'localhost'),
+            user: RegisterGenerateOptionUser(id: 'u', name: 'n'),
+            pubKeyCredParams: [],
+            attestation: 'none',
+            excludeCredentials: [],
+            extensions: RegisterGenerateOptionExtension(credProps: false),
+          ),
         ),
-      ),
-      throwsA(
-        isA<PasskeyException>().having(
-          (e) => e.errorType,
-          'errorType',
-          PasskeyErrorType.platformNotSupported,
+        throwsA(
+          isA<PasskeyException>().having(
+            (e) => e.errorType,
+            'errorType',
+            PasskeyErrorType.platformNotSupported,
+          ),
         ),
-      ),
-    );
-  });
+      );
+    },
+  );
 }
