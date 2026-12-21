@@ -14,6 +14,79 @@ class PasskeyExample extends StatefulWidget {
 class _PasskeyExampleState extends State<PasskeyExample> {
   String _status = 'Ready';
   bool _isLoading = false;
+  bool _useSecurityKey = false;
+  ClientCapabilities? _capabilities;
+  String? _capabilitiesError;
+  bool _capabilitiesLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCapabilities();
+  }
+
+  Future<void> _loadCapabilities() async {
+    setState(() {
+      _capabilitiesLoading = true;
+      _capabilitiesError = null;
+    });
+    try {
+      final caps = await FlutterPasskeyService.getClientCapabilities();
+      if (!mounted) return;
+      setState(() {
+        _capabilities = caps;
+        _capabilitiesLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _capabilitiesError = e.toString();
+        _capabilitiesLoading = false;
+      });
+    }
+  }
+
+  RegisterGenerateOptionData _buildRegistrationOptions() {
+    return FlutterPasskeyService.createRegistrationOptions(
+      // Get this from your server
+      challenge: 'your-server-generated-challenge',
+      rpName: 'My App',
+      rpId: 'example.com', // Your domain
+      userId: 'dXNlci0xMjM', // base64url of the user handle bytes ("user-123")
+      username: 'user@example.com',
+      displayName: 'John Doe',
+      authenticatorAttachment: _useSecurityKey ? 'cross-platform' : 'platform',
+      hints: _useSecurityKey ? const ['security-key'] : null,
+    );
+  }
+
+  /// Example: Register conditionally (no UI unless the platform allows it)
+  Future<void> _registerConditionally() async {
+    setState(() {
+      _isLoading = true;
+      _status = 'Registering conditionally...';
+    });
+    try {
+      final result = await FlutterPasskeyService.registerConditionally(
+        _buildRegistrationOptions(),
+      );
+      setState(() {
+        _status = 'Conditional registration succeeded!\nID: ${result.id}';
+        _isLoading = false;
+      });
+    } on PasskeyException catch (e) {
+      if (e.errorType == PasskeyErrorType.conditionalCreateNotPerformed) {
+        setState(() {
+          _status = 'Conditional create: not performed (ignored)';
+          _isLoading = false;
+        });
+      } else {
+        _handleError(e);
+      }
+    } catch (e) {
+      _handleError(e);
+    }
+  }
 
   /// Example: Register a new passkey
   Future<void> _registerPasskey() async {
@@ -24,15 +97,7 @@ class _PasskeyExampleState extends State<PasskeyExample> {
 
     try {
       // Method 1: Traditional approach
-      final options = FlutterPasskeyService.createRegistrationOptions(
-        // Get this from your server
-        challenge: 'your-server-generated-challenge',
-        rpName: 'My App',
-        rpId: 'example.com', // Your domain
-        userId: 'dXNlci0xMjM', // base64url of the user handle bytes ("user-123")
-        username: 'user@example.com',
-        displayName: 'John Doe',
-      );
+      final options = _buildRegistrationOptions();
 
       // Method 2: From JSON (simulating server response)
       // Uncomment to test JSON parsing:
@@ -68,6 +133,7 @@ class _PasskeyExampleState extends State<PasskeyExample> {
             'your-server-generated-challenge', // Get this from your server
         rpId: 'example.com', // Your domain
         // allowedCredentialIds: ['cred-id-1'], // Optional: restrict to specific credentials
+        hints: _useSecurityKey ? const ['security-key'] : null,
       );
 
       // Method 2: From JSON (simulating server response)
@@ -103,33 +169,36 @@ class _PasskeyExampleState extends State<PasskeyExample> {
       // We generate a deterministic 32 random byte array for the example
       final randomBytes = List<int>.generate(32, (i) => i % 256);
       final prfSaltObject = base64Url.encode(randomBytes);
-      
-      final request = FlutterPasskeyService.createAuthenticationOptionsFromJson({
-        "challenge": "your-server-generated-challenge",
-        "rpId": "example.com",
-        "extensions": {
-          "prf": {
-            "eval": {
-              "first": prfSaltObject
-            }
-          }
-        }
-      });
+
+      final request = FlutterPasskeyService.createAuthenticationOptionsFromJson(
+        {
+          "challenge": "your-server-generated-challenge",
+          "rpId": "example.com",
+          "extensions": {
+            "prf": {
+              "eval": {"first": prfSaltObject},
+            },
+          },
+        },
+      );
 
       // Authenticate with passkey and execute PRF
       final result = await FlutterPasskeyService.authenticate(request);
-      
+
       final prfResult = result.clientExtensionResults?.prf;
       String kekMessage = '';
-      if (prfResult != null && prfResult.results != null && prfResult.results!['first'] != null) {
-         kekMessage = '\nKEK Derived: ${prfResult.results!['first']?.substring(0, 15)}...';
+      if (prfResult != null &&
+          prfResult.results != null &&
+          prfResult.results!['first'] != null) {
+        kekMessage =
+            '\nKEK Derived: ${prfResult.results!['first']?.substring(0, 15)}...';
       } else {
-         kekMessage = '\nKEK Not Supported on this passkey. Ensure the passkey was registered with PRF support.';
+        kekMessage =
+            '\nKEK Not Supported on this passkey. Ensure the passkey was registered with PRF support.';
       }
 
       setState(() {
-        _status =
-            'Authentication successful!$kekMessage';
+        _status = 'Authentication successful!$kekMessage';
         _isLoading = false;
       });
     } catch (e) {
@@ -190,10 +259,9 @@ class _PasskeyExampleState extends State<PasskeyExample> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('Passkey Example')),
-      body: Padding(
-        padding: EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.all(16.0),
           children: [
             Card(
               child: Padding(
@@ -256,7 +324,23 @@ class _PasskeyExampleState extends State<PasskeyExample> {
                   : Icon(Icons.shield),
               label: Text('Derive KEK (PRF Extension)'),
             ),
-            SizedBox(height: 24),
+            SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: _isLoading ? null : _registerConditionally,
+              icon: Icon(Icons.auto_awesome),
+              label: Text('Register conditionally'),
+            ),
+            SwitchListTile(
+              title: Text('Use security key'),
+              subtitle: Text(
+                "hints: ['security-key'], attachment: cross-platform",
+              ),
+              value: _useSecurityKey,
+              onChanged: (v) => setState(() => _useSecurityKey = v),
+            ),
+            SizedBox(height: 8),
+            _buildCapabilitiesCard(),
+            SizedBox(height: 16),
             Card(
               color: Colors.blue.shade50,
               child: Padding(
@@ -280,6 +364,63 @@ class _PasskeyExampleState extends State<PasskeyExample> {
                 ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCapabilitiesCard() {
+    final caps = _capabilities;
+    final entries = <String, bool?>{
+      if (caps != null) ...{
+        'passkeyPlatformAuthenticator': caps.passkeyPlatformAuthenticator,
+        'securityKey': caps.securityKey,
+        'hybridTransport': caps.hybridTransport,
+        'conditionalCreate': caps.conditionalCreate,
+        'conditionalGet': caps.conditionalGet,
+        'prf': caps.prf,
+        'largeBlob': caps.largeBlob,
+        'signalUnknownCredential': caps.signalUnknownCredential,
+        'signalAllAcceptedCredentials': caps.signalAllAcceptedCredentials,
+        'signalCurrentUserDetails': caps.signalCurrentUserDetails,
+        'passwordSignIn': caps.passwordSignIn,
+        'passwordSave': caps.passwordSave,
+      },
+    };
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Client capabilities',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Refresh capabilities',
+                  onPressed: _capabilitiesLoading ? null : _loadCapabilities,
+                  icon: Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            if (_capabilitiesLoading) LinearProgressIndicator(),
+            if (_capabilitiesError != null) Text('Error: $_capabilitiesError'),
+            for (final e in entries.entries)
+              Row(
+                children: [
+                  Expanded(child: Text(e.key)),
+                  Text(
+                    e.value == null ? 'unknown' : (e.value! ? 'yes' : 'no'),
+                    key: Key('cap-${e.key}'),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
