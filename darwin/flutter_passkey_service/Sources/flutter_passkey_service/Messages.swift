@@ -358,8 +358,8 @@ struct AuthGenerateOptionResponseData: Hashable {
 ///
 /// Generated class from Pigeon that represents data sent in messages.
 struct AuthGenerateOptionExtension: Hashable {
-  /// AppID extension
-  var appid: Bool? = nil
+  /// AppID extension input: the FIDO U2F AppID URL (a string, per WebAuthn).
+  var appid: String? = nil
   /// PRF extension input parameters
   var prf: PrfExtensionInput? = nil
   /// LargeBlob extension input for authentication
@@ -368,7 +368,7 @@ struct AuthGenerateOptionExtension: Hashable {
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
   static func fromList(_ pigeonVar_list: [Any?]) -> AuthGenerateOptionExtension? {
-    let appid: Bool? = nilOrValue(pigeonVar_list[0])
+    let appid: String? = nilOrValue(pigeonVar_list[0])
     let prf: PrfExtensionInput? = nilOrValue(pigeonVar_list[1])
     let largeBlob: LargeBlobExtensionAuthInput? = nilOrValue(pigeonVar_list[2])
 

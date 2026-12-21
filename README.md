@@ -66,7 +66,7 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 
 | Platform | Minimum Version | Notes |
 |----------|-----------------|-------|
-| **iOS**     | 16.0+          | Platform passkeys (iCloud Keychain). `excludeCredentials` 17.4+, Large Blob 17.0+, PRF 18.0+. For platform passkeys, `pubKeyCredParams`, `timeout`, `attestationFormats`, `residentKey` and `requireResidentKey` are ignored. Security-key requests use `pubKeyCredParams` and `residentKey`. The `appid` extension is ignored. `clientExtensionResults.credProps` is always null. |
+| **iOS**     | 16.0+          | Platform passkeys (iCloud Keychain). `excludeCredentials` 17.4+, Large Blob 17.0+, PRF 18.0+. For platform passkeys, `pubKeyCredParams`, `timeout`, `attestationFormats`, `residentKey` and `requireResidentKey` are ignored. Security-key requests use `pubKeyCredParams` and `residentKey`. The `appid` extension (a U2F AppID URL string) applies only to security-key requests on iOS 17.5+ and is ignored for platform passkeys. `clientExtensionResults.credProps` is always null. |
 | **macOS**   | 13.0+          | Same as iOS. `excludeCredentials` 13.5+, Large Blob 14.0+, PRF 15.0+. |
 | **Android** | API 28+ (9.0)  | Credential Manager (`androidx.credentials` 1.6.0). WebAuthn JSON fields are forwarded to the provider as sent; `credProps.rk` is reported as false when the provider omits it. Library minSdk is 23; passkeys require Google Play services on Android 9+. The Android module compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain (example built with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20); apps need JDK 17+ and Flutter 3.44+. |
 

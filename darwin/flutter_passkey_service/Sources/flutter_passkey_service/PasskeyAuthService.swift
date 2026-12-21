@@ -285,8 +285,11 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
         if let uv = userVerificationPreference(from: request.userVerification) {
             assertion.userVerificationPreference = uv
         }
-        // appid is not applied: AuthenticationServices needs the legacy U2F appID URL string, but
-        // the Pigeon model only carries `appid: Bool`.
+        // The legacy U2F AppID is only applied on iOS 17.5 / macOS 14.5+; on older systems it is
+        // silently ignored. Platform passkeys never use appid.
+        if #available(iOS 17.5, macOS 14.5, *), let appid = request.extensions?.appid {
+            assertion.appID = appid
+        }
         return assertion
     }
 

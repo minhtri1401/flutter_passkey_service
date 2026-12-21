@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### ⚠️ Breaking
+- **`appid` is now `String?`:** `AuthGenerateOptionExtension.appid` was a `bool?`; per WebAuthn it is the FIDO U2F AppID URL. Migration: pass the AppID URL (for example `'https://example.com/app-id.json'`) instead of `true`, or `null` to omit. The `clientExtensionResults.appid` output stays a `bool?`.
+
 - **Android toolchain:** the plugin's Android module now compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain. It no longer applies `kotlin-android` itself; it relies on AGP 9 built-in Kotlin or on Flutter's Gradle plugin applying it. Apps need JDK 17+ and Flutter 3.44.0 or newer. The example app builds with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20.
 
 - **Possible break:** `PasskeyErrorType.conditionalCreateNotPerformed` is a new enum case. Exhaustive `switch` statements over `PasskeyErrorType` without a `default` branch will stop compiling. Later changes may add more cases to this list.
@@ -20,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New guide `doc/guides/capabilities-and-security-keys.md`.
 
 ### Changed
+- iOS 17.5 / macOS 14.5+ apply `appid` to security-key assertions and report `clientExtensionResults.appid` for them; platform passkeys and older systems ignore it.
 - On iOS and macOS, `authenticatorAttachment: 'cross-platform'` now offers security keys alongside platform passkeys. Servers that already send `cross-platform` will show the security-key option to Apple users.
 
 ## [0.1.0] - 2026-09-20

@@ -83,6 +83,17 @@ class PasskeyResponseParsingTest {
     }
 
     @Test
+    fun parseGet_readsAppidBooleanFromClientExtensionResults() {
+        val json = """
+            {"id":"Y3JlZA","rawId":"Y3JlZA","type":"public-key",
+             "response":{"clientDataJSON":"Y2xpZW50","authenticatorData":"YXV0aA","signature":"c2ln","userHandle":null},
+             "clientExtensionResults":{"appid":true}}
+        """.trimIndent()
+        val r = PasskeyJson.parseGetResponse(json)
+        assertEquals(true, r.clientExtensionResults?.appid)
+    }
+
+    @Test
     fun parseGet_nullUserHandle_and_noExtensions() {
         val json = """
             {"id":"Y3JlZA","rawId":"Y3JlZA","type":"public-key",

@@ -315,7 +315,7 @@ class FlutterPasskeyService {
       hints: (json['hints'] as List<dynamic>?)?.cast<String>(),
       extensions: json['extensions'] != null
           ? AuthGenerateOptionExtension(
-              appid: json['extensions']['appid'] as bool?,
+              appid: json['extensions']['appid'] as String?,
               prf: _parsePrfExtensionInput(json['extensions']['prf']),
               largeBlob: _parseLargeBlobAuthInput(
                 json['extensions']['largeBlob'],

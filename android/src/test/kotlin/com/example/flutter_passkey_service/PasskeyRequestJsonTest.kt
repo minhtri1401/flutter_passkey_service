@@ -133,7 +133,7 @@ class PasskeyRequestJsonTest {
             userVerification = "required",
             hints = listOf("security-key"),
             extensions = AuthGenerateOptionExtension(
-                appid = true,
+                appid = "https://example.com/app-id.json",
                 prf = PrfExtensionInput(eval = mapOf<String?, String?>("first" to "c2FsdA")),
                 largeBlob = LargeBlobExtensionAuthInput(read = null, write = byteArrayOf(1, 2, 3, 4, 5)),
             ),
@@ -144,7 +144,8 @@ class PasskeyRequestJsonTest {
         assertEquals("required", json["userVerification"]!!.jsonPrimitive.content)
         assertEquals(listOf("security-key"), json["hints"]!!.jsonArray.map { it.jsonPrimitive.content })
         val ext = json["extensions"]!!.jsonObject
-        assertEquals(true, ext["appid"]!!.jsonPrimitive.content.toBoolean())
+        assertEquals("https://example.com/app-id.json", ext["appid"]!!.jsonPrimitive.content)
+        assertTrue(ext["appid"]!!.jsonPrimitive.isString)
         assertEquals("c2FsdA", ext["prf"]!!.jsonObject["eval"]!!.jsonObject["first"]!!.jsonPrimitive.content)
         assertEquals("AQIDBAU", ext["largeBlob"]!!.jsonObject["write"]!!.jsonPrimitive.content)
     }

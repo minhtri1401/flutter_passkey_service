@@ -348,8 +348,8 @@ class AuthGenerateOptionExtension {
     this.largeBlob,
   });
 
-  /// AppID extension
-  bool? appid;
+  /// AppID extension input: the FIDO U2F AppID URL (a string, per WebAuthn).
+  String? appid;
 
   /// PRF extension input parameters
   PrfExtensionInput? prf;
@@ -371,7 +371,7 @@ class AuthGenerateOptionExtension {
   static AuthGenerateOptionExtension decode(Object result) {
     result as List<Object?>;
     return AuthGenerateOptionExtension(
-      appid: result[0] as bool?,
+      appid: result[0] as String?,
       prf: result[1] as PrfExtensionInput?,
       largeBlob: result[2] as LargeBlobExtensionAuthInput?,
     );

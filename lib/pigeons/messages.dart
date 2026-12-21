@@ -187,8 +187,8 @@ class AuthGenerateOptionResponseData {
 class AuthGenerateOptionExtension {
   AuthGenerateOptionExtension({this.appid, this.prf, this.largeBlob});
 
-  /// AppID extension
-  bool? appid;
+  /// AppID extension input: the FIDO U2F AppID URL (a string, per WebAuthn).
+  String? appid;
 
   /// PRF extension input parameters
   PrfExtensionInput? prf;

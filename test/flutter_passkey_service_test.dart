@@ -356,7 +356,7 @@ void main() {
           "timeout": 60000,
           "userVerification": "preferred",
           "hints": ["security-key"],
-          "extensions": {"appid": true},
+          "extensions": {"appid": "https://example.com/app-id.json"},
         };
 
         final options =
@@ -368,12 +368,13 @@ void main() {
         expect(options.allowCredentials.length, 1);
         expect(options.allowCredentials.first.id, "credential-id");
         expect(options.hints, ["security-key"]);
-        expect(options.extensions?.appid, true);
+        expect(options.extensions?.appid, 'https://example.com/app-id.json');
 
         // Verify toJson serialization
         final toJsonResult = options.toJson();
         expect(toJsonResult['hints'], ["security-key"]);
-        expect(toJsonResult['extensions']['appid'], true);
+        expect(toJsonResult['extensions']['appid'],
+            'https://example.com/app-id.json');
       },
     );
 
@@ -578,16 +579,31 @@ void main() {
         final json = {
           "challenge": "auth-challenge",
           "rpId": "example.com",
-          "extensions": {"appid": true},
+          "extensions": {"appid": "https://example.com/app-id.json"},
         };
 
         final options =
             FlutterPasskeyService.createAuthenticationOptionsFromJson(json);
 
         expect(options.extensions?.largeBlob, isNull);
-        expect(options.extensions?.appid, true);
+        expect(options.extensions?.appid, 'https://example.com/app-id.json');
       },
     );
+
+    test('appid is omitted from toJson when null', () {
+      final options = FlutterPasskeyService.createAuthenticationOptionsFromJson({
+        "challenge": "auth-challenge",
+        "rpId": "example.com",
+        "extensions": {
+          "largeBlob": {"read": true},
+        },
+      });
+      expect(options.extensions?.appid, isNull);
+      expect(
+        (options.toJson()['extensions'] as Map).containsKey('appid'),
+        isFalse,
+      );
+    });
 
     test('largeBlob toJson serialization round-trips correctly', () {
       final options = FlutterPasskeyService.createRegistrationOptions(

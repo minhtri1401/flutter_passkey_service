@@ -313,8 +313,8 @@ data class AuthGenerateOptionResponseData (
  * Generated class from Pigeon that represents data sent in messages.
  */
 data class AuthGenerateOptionExtension (
-  /** AppID extension */
-  val appid: Boolean? = null,
+  /** AppID extension input: the FIDO U2F AppID URL (a string, per WebAuthn). */
+  val appid: String? = null,
   /** PRF extension input parameters */
   val prf: PrfExtensionInput? = null,
   /** LargeBlob extension input for authentication */
@@ -323,7 +323,7 @@ data class AuthGenerateOptionExtension (
  {
   companion object {
     fun fromList(pigeonVar_list: List<Any?>): AuthGenerateOptionExtension {
-      val appid = pigeonVar_list[0] as Boolean?
+      val appid = pigeonVar_list[0] as String?
       val prf = pigeonVar_list[1] as PrfExtensionInput?
       val largeBlob = pigeonVar_list[2] as LargeBlobExtensionAuthInput?
       return AuthGenerateOptionExtension(appid, prf, largeBlob)
