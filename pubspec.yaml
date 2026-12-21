@@ -13,8 +13,8 @@ issue_tracker: https://github.com/minhtri1401/flutter_passkey_service/issues
 documentation: https://pub.dev/documentation/flutter_passkey_service
 
 environment:
-  sdk: ^3.8.1
-  flutter: '>=3.24.0'
+  sdk: ^3.12.0
+  flutter: '>=3.44.0'
 
 dependencies:
   flutter:
