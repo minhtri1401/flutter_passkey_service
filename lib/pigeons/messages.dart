@@ -79,6 +79,70 @@ enum PasskeyErrorType {
   // Unknown and unexpected errors
   unknownError,
   unexpectedError,
+
+  // Conditional (opportunistic) create
+  /// A conditional (opportunistic) create finished without creating a passkey
+  /// and without showing any UI. Callers should ignore it.
+  ///
+  /// Must stay the last case: Pigeon encodes enums by index.
+  conditionalCreateNotPerformed,
+}
+
+/// Client capabilities, mirroring WebAuthn `getClientCapabilities()`.
+///
+/// `null` means unknown, the same as a missing key in WebAuthn
+/// `getClientCapabilities()`.
+class ClientCapabilities {
+  ClientCapabilities({
+    this.passkeyPlatformAuthenticator,
+    this.securityKey,
+    this.hybridTransport,
+    this.conditionalCreate,
+    this.conditionalGet,
+    this.prf,
+    this.largeBlob,
+    this.signalUnknownCredential,
+    this.signalAllAcceptedCredentials,
+    this.signalCurrentUserDetails,
+    this.passwordSignIn,
+    this.passwordSave,
+  });
+
+  /// Platform authenticator (passkey) is available
+  bool? passkeyPlatformAuthenticator;
+
+  /// Roaming security keys are supported
+  bool? securityKey;
+
+  /// Hybrid (cross-device) transport is supported
+  bool? hybridTransport;
+
+  /// Conditional (opportunistic) create is supported
+  bool? conditionalCreate;
+
+  /// Conditional get (autofill) is supported
+  bool? conditionalGet;
+
+  /// PRF extension is supported
+  bool? prf;
+
+  /// LargeBlob extension is supported
+  bool? largeBlob;
+
+  /// Signal API for unknown credentials is supported
+  bool? signalUnknownCredential;
+
+  /// Signal API for all accepted credentials is supported
+  bool? signalAllAcceptedCredentials;
+
+  /// Signal API for current user details is supported
+  bool? signalCurrentUserDetails;
+
+  /// Password sign-in is supported
+  bool? passwordSignIn;
+
+  /// Password saving is supported
+  bool? passwordSave;
 }
 
 /// Represents the response data for authentication generation options
@@ -526,6 +590,15 @@ abstract class PasskeyHostApi {
   @async
   GetPasskeyAuthenticationResponseData authenticate(
     AuthGenerateOptionResponseData request,
+  );
+
+  /// Returns the client capabilities (synchronous)
+  ClientCapabilities getClientCapabilities();
+
+  /// Registers a passkey conditionally (opportunistic create, no UI)
+  @async
+  CreatePasskeyResponseData registerConditionally(
+    RegisterGenerateOptionData options,
   );
 }
 

@@ -160,6 +160,11 @@ enum PasskeyErrorType: Int {
   case wkErrorDomain = 27
   case unknownError = 28
   case unexpectedError = 29
+  /// A conditional (opportunistic) create finished without creating a passkey
+  /// and without showing any UI. Callers should ignore it.
+  ///
+  /// Must stay the last case: Pigeon encodes enums by index.
+  case conditionalCreateNotPerformed = 30
 }
 
 /// Represents a standardized passkey exception that can be thrown across platforms
@@ -194,6 +199,92 @@ struct PasskeyException: Hashable {
     ]
   }
   static func == (lhs: PasskeyException, rhs: PasskeyException) -> Bool {
+    return deepEqualsMessages(lhs.toList(), rhs.toList())  }
+  func hash(into hasher: inout Hasher) {
+    deepHashMessages(value: toList(), hasher: &hasher)
+  }
+}
+
+/// Client capabilities, mirroring WebAuthn `getClientCapabilities()`.
+///
+/// `null` means unknown, the same as a missing key in WebAuthn
+/// `getClientCapabilities()`.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct ClientCapabilities: Hashable {
+  /// Platform authenticator (passkey) is available
+  var passkeyPlatformAuthenticator: Bool? = nil
+  /// Roaming security keys are supported
+  var securityKey: Bool? = nil
+  /// Hybrid (cross-device) transport is supported
+  var hybridTransport: Bool? = nil
+  /// Conditional (opportunistic) create is supported
+  var conditionalCreate: Bool? = nil
+  /// Conditional get (autofill) is supported
+  var conditionalGet: Bool? = nil
+  /// PRF extension is supported
+  var prf: Bool? = nil
+  /// LargeBlob extension is supported
+  var largeBlob: Bool? = nil
+  /// Signal API for unknown credentials is supported
+  var signalUnknownCredential: Bool? = nil
+  /// Signal API for all accepted credentials is supported
+  var signalAllAcceptedCredentials: Bool? = nil
+  /// Signal API for current user details is supported
+  var signalCurrentUserDetails: Bool? = nil
+  /// Password sign-in is supported
+  var passwordSignIn: Bool? = nil
+  /// Password saving is supported
+  var passwordSave: Bool? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> ClientCapabilities? {
+    let passkeyPlatformAuthenticator: Bool? = nilOrValue(pigeonVar_list[0])
+    let securityKey: Bool? = nilOrValue(pigeonVar_list[1])
+    let hybridTransport: Bool? = nilOrValue(pigeonVar_list[2])
+    let conditionalCreate: Bool? = nilOrValue(pigeonVar_list[3])
+    let conditionalGet: Bool? = nilOrValue(pigeonVar_list[4])
+    let prf: Bool? = nilOrValue(pigeonVar_list[5])
+    let largeBlob: Bool? = nilOrValue(pigeonVar_list[6])
+    let signalUnknownCredential: Bool? = nilOrValue(pigeonVar_list[7])
+    let signalAllAcceptedCredentials: Bool? = nilOrValue(pigeonVar_list[8])
+    let signalCurrentUserDetails: Bool? = nilOrValue(pigeonVar_list[9])
+    let passwordSignIn: Bool? = nilOrValue(pigeonVar_list[10])
+    let passwordSave: Bool? = nilOrValue(pigeonVar_list[11])
+
+    return ClientCapabilities(
+      passkeyPlatformAuthenticator: passkeyPlatformAuthenticator,
+      securityKey: securityKey,
+      hybridTransport: hybridTransport,
+      conditionalCreate: conditionalCreate,
+      conditionalGet: conditionalGet,
+      prf: prf,
+      largeBlob: largeBlob,
+      signalUnknownCredential: signalUnknownCredential,
+      signalAllAcceptedCredentials: signalAllAcceptedCredentials,
+      signalCurrentUserDetails: signalCurrentUserDetails,
+      passwordSignIn: passwordSignIn,
+      passwordSave: passwordSave
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      passkeyPlatformAuthenticator,
+      securityKey,
+      hybridTransport,
+      conditionalCreate,
+      conditionalGet,
+      prf,
+      largeBlob,
+      signalUnknownCredential,
+      signalAllAcceptedCredentials,
+      signalCurrentUserDetails,
+      passwordSignIn,
+      passwordSave,
+    ]
+  }
+  static func == (lhs: ClientCapabilities, rhs: ClientCapabilities) -> Bool {
     return deepEqualsMessages(lhs.toList(), rhs.toList())  }
   func hash(into hasher: inout Hasher) {
     deepHashMessages(value: toList(), hasher: &hasher)
@@ -1287,56 +1378,58 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
     case 130:
       return PasskeyException.fromList(self.readValue() as! [Any?])
     case 131:
-      return AuthGenerateOptionResponseData.fromList(self.readValue() as! [Any?])
+      return ClientCapabilities.fromList(self.readValue() as! [Any?])
     case 132:
-      return AuthGenerateOptionExtension.fromList(self.readValue() as! [Any?])
+      return AuthGenerateOptionResponseData.fromList(self.readValue() as! [Any?])
     case 133:
-      return AuthGenerateOptionAllowCredential.fromList(self.readValue() as! [Any?])
+      return AuthGenerateOptionExtension.fromList(self.readValue() as! [Any?])
     case 134:
-      return AuthVerifyResponse.fromList(self.readValue() as! [Any?])
+      return AuthGenerateOptionAllowCredential.fromList(self.readValue() as! [Any?])
     case 135:
-      return User.fromList(self.readValue() as! [Any?])
+      return AuthVerifyResponse.fromList(self.readValue() as! [Any?])
     case 136:
-      return CreatePasskeyResponseData.fromList(self.readValue() as! [Any?])
+      return User.fromList(self.readValue() as! [Any?])
     case 137:
-      return CreatePasskeyResponse.fromList(self.readValue() as! [Any?])
+      return CreatePasskeyResponseData.fromList(self.readValue() as! [Any?])
     case 138:
-      return CreatePasskeyExtension.fromList(self.readValue() as! [Any?])
+      return CreatePasskeyResponse.fromList(self.readValue() as! [Any?])
     case 139:
-      return CreatePasskeyExtensionProps.fromList(self.readValue() as! [Any?])
+      return CreatePasskeyExtension.fromList(self.readValue() as! [Any?])
     case 140:
-      return GetPasskeyAuthenticationResponseData.fromList(self.readValue() as! [Any?])
+      return CreatePasskeyExtensionProps.fromList(self.readValue() as! [Any?])
     case 141:
-      return AuthPasskeyExtensionResult.fromList(self.readValue() as! [Any?])
+      return GetPasskeyAuthenticationResponseData.fromList(self.readValue() as! [Any?])
     case 142:
-      return GetPasskeyAuthenticationResponse.fromList(self.readValue() as! [Any?])
+      return AuthPasskeyExtensionResult.fromList(self.readValue() as! [Any?])
     case 143:
-      return RegisterGenerateOptionData.fromList(self.readValue() as! [Any?])
+      return GetPasskeyAuthenticationResponse.fromList(self.readValue() as! [Any?])
     case 144:
-      return RegisterGenerateOptionExcludeCredential.fromList(self.readValue() as! [Any?])
+      return RegisterGenerateOptionData.fromList(self.readValue() as! [Any?])
     case 145:
-      return RegisterGenerateOptionRp.fromList(self.readValue() as! [Any?])
+      return RegisterGenerateOptionExcludeCredential.fromList(self.readValue() as! [Any?])
     case 146:
-      return RegisterGenerateOptionUser.fromList(self.readValue() as! [Any?])
+      return RegisterGenerateOptionRp.fromList(self.readValue() as! [Any?])
     case 147:
-      return RegisterGenerateOptionPublicKeyParams.fromList(self.readValue() as! [Any?])
+      return RegisterGenerateOptionUser.fromList(self.readValue() as! [Any?])
     case 148:
-      return RegisterGenerateOptionAuthenticatorSelection.fromList(self.readValue() as! [Any?])
+      return RegisterGenerateOptionPublicKeyParams.fromList(self.readValue() as! [Any?])
     case 149:
-      return RegisterGenerateOptionExtension.fromList(self.readValue() as! [Any?])
+      return RegisterGenerateOptionAuthenticatorSelection.fromList(self.readValue() as! [Any?])
     case 150:
-      return RegisterVerifyResponse.fromList(self.readValue() as! [Any?])
+      return RegisterGenerateOptionExtension.fromList(self.readValue() as! [Any?])
     case 151:
-      return PrfExtensionInput.fromList(self.readValue() as! [Any?])
+      return RegisterVerifyResponse.fromList(self.readValue() as! [Any?])
     case 152:
-      return PrfExtensionOutput.fromList(self.readValue() as! [Any?])
+      return PrfExtensionInput.fromList(self.readValue() as! [Any?])
     case 153:
-      return LargeBlobExtensionRegistrationInput.fromList(self.readValue() as! [Any?])
+      return PrfExtensionOutput.fromList(self.readValue() as! [Any?])
     case 154:
-      return LargeBlobExtensionRegistrationOutput.fromList(self.readValue() as! [Any?])
+      return LargeBlobExtensionRegistrationInput.fromList(self.readValue() as! [Any?])
     case 155:
-      return LargeBlobExtensionAuthInput.fromList(self.readValue() as! [Any?])
+      return LargeBlobExtensionRegistrationOutput.fromList(self.readValue() as! [Any?])
     case 156:
+      return LargeBlobExtensionAuthInput.fromList(self.readValue() as! [Any?])
+    case 157:
       return LargeBlobExtensionAuthOutput.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -1352,83 +1445,86 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PasskeyException {
       super.writeByte(130)
       super.writeValue(value.toList())
-    } else if let value = value as? AuthGenerateOptionResponseData {
+    } else if let value = value as? ClientCapabilities {
       super.writeByte(131)
       super.writeValue(value.toList())
-    } else if let value = value as? AuthGenerateOptionExtension {
+    } else if let value = value as? AuthGenerateOptionResponseData {
       super.writeByte(132)
       super.writeValue(value.toList())
-    } else if let value = value as? AuthGenerateOptionAllowCredential {
+    } else if let value = value as? AuthGenerateOptionExtension {
       super.writeByte(133)
       super.writeValue(value.toList())
-    } else if let value = value as? AuthVerifyResponse {
+    } else if let value = value as? AuthGenerateOptionAllowCredential {
       super.writeByte(134)
       super.writeValue(value.toList())
-    } else if let value = value as? User {
+    } else if let value = value as? AuthVerifyResponse {
       super.writeByte(135)
       super.writeValue(value.toList())
-    } else if let value = value as? CreatePasskeyResponseData {
+    } else if let value = value as? User {
       super.writeByte(136)
       super.writeValue(value.toList())
-    } else if let value = value as? CreatePasskeyResponse {
+    } else if let value = value as? CreatePasskeyResponseData {
       super.writeByte(137)
       super.writeValue(value.toList())
-    } else if let value = value as? CreatePasskeyExtension {
+    } else if let value = value as? CreatePasskeyResponse {
       super.writeByte(138)
       super.writeValue(value.toList())
-    } else if let value = value as? CreatePasskeyExtensionProps {
+    } else if let value = value as? CreatePasskeyExtension {
       super.writeByte(139)
       super.writeValue(value.toList())
-    } else if let value = value as? GetPasskeyAuthenticationResponseData {
+    } else if let value = value as? CreatePasskeyExtensionProps {
       super.writeByte(140)
       super.writeValue(value.toList())
-    } else if let value = value as? AuthPasskeyExtensionResult {
+    } else if let value = value as? GetPasskeyAuthenticationResponseData {
       super.writeByte(141)
       super.writeValue(value.toList())
-    } else if let value = value as? GetPasskeyAuthenticationResponse {
+    } else if let value = value as? AuthPasskeyExtensionResult {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? RegisterGenerateOptionData {
+    } else if let value = value as? GetPasskeyAuthenticationResponse {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? RegisterGenerateOptionExcludeCredential {
+    } else if let value = value as? RegisterGenerateOptionData {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? RegisterGenerateOptionRp {
+    } else if let value = value as? RegisterGenerateOptionExcludeCredential {
       super.writeByte(145)
       super.writeValue(value.toList())
-    } else if let value = value as? RegisterGenerateOptionUser {
+    } else if let value = value as? RegisterGenerateOptionRp {
       super.writeByte(146)
       super.writeValue(value.toList())
-    } else if let value = value as? RegisterGenerateOptionPublicKeyParams {
+    } else if let value = value as? RegisterGenerateOptionUser {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? RegisterGenerateOptionAuthenticatorSelection {
+    } else if let value = value as? RegisterGenerateOptionPublicKeyParams {
       super.writeByte(148)
       super.writeValue(value.toList())
-    } else if let value = value as? RegisterGenerateOptionExtension {
+    } else if let value = value as? RegisterGenerateOptionAuthenticatorSelection {
       super.writeByte(149)
       super.writeValue(value.toList())
-    } else if let value = value as? RegisterVerifyResponse {
+    } else if let value = value as? RegisterGenerateOptionExtension {
       super.writeByte(150)
       super.writeValue(value.toList())
-    } else if let value = value as? PrfExtensionInput {
+    } else if let value = value as? RegisterVerifyResponse {
       super.writeByte(151)
       super.writeValue(value.toList())
-    } else if let value = value as? PrfExtensionOutput {
+    } else if let value = value as? PrfExtensionInput {
       super.writeByte(152)
       super.writeValue(value.toList())
-    } else if let value = value as? LargeBlobExtensionRegistrationInput {
+    } else if let value = value as? PrfExtensionOutput {
       super.writeByte(153)
       super.writeValue(value.toList())
-    } else if let value = value as? LargeBlobExtensionRegistrationOutput {
+    } else if let value = value as? LargeBlobExtensionRegistrationInput {
       super.writeByte(154)
       super.writeValue(value.toList())
-    } else if let value = value as? LargeBlobExtensionAuthInput {
+    } else if let value = value as? LargeBlobExtensionRegistrationOutput {
       super.writeByte(155)
       super.writeValue(value.toList())
-    } else if let value = value as? LargeBlobExtensionAuthOutput {
+    } else if let value = value as? LargeBlobExtensionAuthInput {
       super.writeByte(156)
+      super.writeValue(value.toList())
+    } else if let value = value as? LargeBlobExtensionAuthOutput {
+      super.writeByte(157)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -1459,6 +1555,10 @@ protocol PasskeyHostApi {
   func register(options: RegisterGenerateOptionData, completion: @escaping (Result<CreatePasskeyResponseData, Error>) -> Void)
   /// Authenticates with an existing passkey
   func authenticate(request: AuthGenerateOptionResponseData, completion: @escaping (Result<GetPasskeyAuthenticationResponseData, Error>) -> Void)
+  /// Returns the client capabilities (synchronous)
+  func getClientCapabilities() throws -> ClientCapabilities
+  /// Registers a passkey conditionally (opportunistic create, no UI)
+  func registerConditionally(options: RegisterGenerateOptionData, completion: @escaping (Result<CreatePasskeyResponseData, Error>) -> Void)
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -1502,6 +1602,38 @@ class PasskeyHostApiSetup {
       }
     } else {
       authenticateChannel.setMessageHandler(nil)
+    }
+    /// Returns the client capabilities (synchronous)
+    let getClientCapabilitiesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.getClientCapabilities\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      getClientCapabilitiesChannel.setMessageHandler { _, reply in
+        do {
+          let result = try api.getClientCapabilities()
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      getClientCapabilitiesChannel.setMessageHandler(nil)
+    }
+    /// Registers a passkey conditionally (opportunistic create, no UI)
+    let registerConditionallyChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.registerConditionally\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      registerConditionallyChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let optionsArg = args[0] as! RegisterGenerateOptionData
+        api.registerConditionally(options: optionsArg) { result in
+          switch result {
+          case .success(let res):
+            reply(wrapResult(res))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      registerConditionallyChannel.setMessageHandler(nil)
     }
   }
 }

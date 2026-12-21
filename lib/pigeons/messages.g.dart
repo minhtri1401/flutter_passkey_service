@@ -81,6 +81,11 @@ enum PasskeyErrorType {
   wkErrorDomain,
   unknownError,
   unexpectedError,
+  /// A conditional (opportunistic) create finished without creating a passkey
+  /// and without showing any UI. Callers should ignore it.
+  ///
+  /// Must stay the last case: Pigeon encodes enums by index.
+  conditionalCreateNotPerformed,
 }
 
 /// Represents a standardized passkey exception that can be thrown across platforms
@@ -124,6 +129,118 @@ class PasskeyException {
   // ignore: avoid_equals_and_hash_code_on_mutable_classes
   bool operator ==(Object other) {
     if (other is! PasskeyException || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(encode(), other.encode());
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => Object.hashAll(_toList())
+;
+}
+
+/// Client capabilities, mirroring WebAuthn `getClientCapabilities()`.
+///
+/// `null` means unknown, the same as a missing key in WebAuthn
+/// `getClientCapabilities()`.
+class ClientCapabilities {
+  ClientCapabilities({
+    this.passkeyPlatformAuthenticator,
+    this.securityKey,
+    this.hybridTransport,
+    this.conditionalCreate,
+    this.conditionalGet,
+    this.prf,
+    this.largeBlob,
+    this.signalUnknownCredential,
+    this.signalAllAcceptedCredentials,
+    this.signalCurrentUserDetails,
+    this.passwordSignIn,
+    this.passwordSave,
+  });
+
+  /// Platform authenticator (passkey) is available
+  bool? passkeyPlatformAuthenticator;
+
+  /// Roaming security keys are supported
+  bool? securityKey;
+
+  /// Hybrid (cross-device) transport is supported
+  bool? hybridTransport;
+
+  /// Conditional (opportunistic) create is supported
+  bool? conditionalCreate;
+
+  /// Conditional get (autofill) is supported
+  bool? conditionalGet;
+
+  /// PRF extension is supported
+  bool? prf;
+
+  /// LargeBlob extension is supported
+  bool? largeBlob;
+
+  /// Signal API for unknown credentials is supported
+  bool? signalUnknownCredential;
+
+  /// Signal API for all accepted credentials is supported
+  bool? signalAllAcceptedCredentials;
+
+  /// Signal API for current user details is supported
+  bool? signalCurrentUserDetails;
+
+  /// Password sign-in is supported
+  bool? passwordSignIn;
+
+  /// Password saving is supported
+  bool? passwordSave;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      passkeyPlatformAuthenticator,
+      securityKey,
+      hybridTransport,
+      conditionalCreate,
+      conditionalGet,
+      prf,
+      largeBlob,
+      signalUnknownCredential,
+      signalAllAcceptedCredentials,
+      signalCurrentUserDetails,
+      passwordSignIn,
+      passwordSave,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static ClientCapabilities decode(Object result) {
+    result as List<Object?>;
+    return ClientCapabilities(
+      passkeyPlatformAuthenticator: result[0] as bool?,
+      securityKey: result[1] as bool?,
+      hybridTransport: result[2] as bool?,
+      conditionalCreate: result[3] as bool?,
+      conditionalGet: result[4] as bool?,
+      prf: result[5] as bool?,
+      largeBlob: result[6] as bool?,
+      signalUnknownCredential: result[7] as bool?,
+      signalAllAcceptedCredentials: result[8] as bool?,
+      signalCurrentUserDetails: result[9] as bool?,
+      passwordSignIn: result[10] as bool?,
+      passwordSave: result[11] as bool?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ClientCapabilities || other.runtimeType != runtimeType) {
       return false;
     }
     if (identical(this, other)) {
@@ -1685,83 +1802,86 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is PasskeyException) {
       buffer.putUint8(130);
       writeValue(buffer, value.encode());
-    }    else if (value is AuthGenerateOptionResponseData) {
+    }    else if (value is ClientCapabilities) {
       buffer.putUint8(131);
       writeValue(buffer, value.encode());
-    }    else if (value is AuthGenerateOptionExtension) {
+    }    else if (value is AuthGenerateOptionResponseData) {
       buffer.putUint8(132);
       writeValue(buffer, value.encode());
-    }    else if (value is AuthGenerateOptionAllowCredential) {
+    }    else if (value is AuthGenerateOptionExtension) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
-    }    else if (value is AuthVerifyResponse) {
+    }    else if (value is AuthGenerateOptionAllowCredential) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
-    }    else if (value is User) {
+    }    else if (value is AuthVerifyResponse) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    }    else if (value is CreatePasskeyResponseData) {
+    }    else if (value is User) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    }    else if (value is CreatePasskeyResponse) {
+    }    else if (value is CreatePasskeyResponseData) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    }    else if (value is CreatePasskeyExtension) {
+    }    else if (value is CreatePasskeyResponse) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    }    else if (value is CreatePasskeyExtensionProps) {
+    }    else if (value is CreatePasskeyExtension) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    }    else if (value is GetPasskeyAuthenticationResponseData) {
+    }    else if (value is CreatePasskeyExtensionProps) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    }    else if (value is AuthPasskeyExtensionResult) {
+    }    else if (value is GetPasskeyAuthenticationResponseData) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    }    else if (value is GetPasskeyAuthenticationResponse) {
+    }    else if (value is AuthPasskeyExtensionResult) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    }    else if (value is RegisterGenerateOptionData) {
+    }    else if (value is GetPasskeyAuthenticationResponse) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    }    else if (value is RegisterGenerateOptionExcludeCredential) {
+    }    else if (value is RegisterGenerateOptionData) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    }    else if (value is RegisterGenerateOptionRp) {
+    }    else if (value is RegisterGenerateOptionExcludeCredential) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    }    else if (value is RegisterGenerateOptionUser) {
+    }    else if (value is RegisterGenerateOptionRp) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    }    else if (value is RegisterGenerateOptionPublicKeyParams) {
+    }    else if (value is RegisterGenerateOptionUser) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    }    else if (value is RegisterGenerateOptionAuthenticatorSelection) {
+    }    else if (value is RegisterGenerateOptionPublicKeyParams) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    }    else if (value is RegisterGenerateOptionExtension) {
+    }    else if (value is RegisterGenerateOptionAuthenticatorSelection) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    }    else if (value is RegisterVerifyResponse) {
+    }    else if (value is RegisterGenerateOptionExtension) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    }    else if (value is PrfExtensionInput) {
+    }    else if (value is RegisterVerifyResponse) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    }    else if (value is PrfExtensionOutput) {
+    }    else if (value is PrfExtensionInput) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    }    else if (value is LargeBlobExtensionRegistrationInput) {
+    }    else if (value is PrfExtensionOutput) {
       buffer.putUint8(153);
       writeValue(buffer, value.encode());
-    }    else if (value is LargeBlobExtensionRegistrationOutput) {
+    }    else if (value is LargeBlobExtensionRegistrationInput) {
       buffer.putUint8(154);
       writeValue(buffer, value.encode());
-    }    else if (value is LargeBlobExtensionAuthInput) {
+    }    else if (value is LargeBlobExtensionRegistrationOutput) {
       buffer.putUint8(155);
       writeValue(buffer, value.encode());
-    }    else if (value is LargeBlobExtensionAuthOutput) {
+    }    else if (value is LargeBlobExtensionAuthInput) {
       buffer.putUint8(156);
+      writeValue(buffer, value.encode());
+    }    else if (value is LargeBlobExtensionAuthOutput) {
+      buffer.putUint8(157);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1777,56 +1897,58 @@ class _PigeonCodec extends StandardMessageCodec {
       case 130:
         return PasskeyException.decode(readValue(buffer)!);
       case 131:
-        return AuthGenerateOptionResponseData.decode(readValue(buffer)!);
+        return ClientCapabilities.decode(readValue(buffer)!);
       case 132:
-        return AuthGenerateOptionExtension.decode(readValue(buffer)!);
+        return AuthGenerateOptionResponseData.decode(readValue(buffer)!);
       case 133:
-        return AuthGenerateOptionAllowCredential.decode(readValue(buffer)!);
+        return AuthGenerateOptionExtension.decode(readValue(buffer)!);
       case 134:
-        return AuthVerifyResponse.decode(readValue(buffer)!);
+        return AuthGenerateOptionAllowCredential.decode(readValue(buffer)!);
       case 135:
-        return User.decode(readValue(buffer)!);
+        return AuthVerifyResponse.decode(readValue(buffer)!);
       case 136:
-        return CreatePasskeyResponseData.decode(readValue(buffer)!);
+        return User.decode(readValue(buffer)!);
       case 137:
-        return CreatePasskeyResponse.decode(readValue(buffer)!);
+        return CreatePasskeyResponseData.decode(readValue(buffer)!);
       case 138:
-        return CreatePasskeyExtension.decode(readValue(buffer)!);
+        return CreatePasskeyResponse.decode(readValue(buffer)!);
       case 139:
-        return CreatePasskeyExtensionProps.decode(readValue(buffer)!);
+        return CreatePasskeyExtension.decode(readValue(buffer)!);
       case 140:
-        return GetPasskeyAuthenticationResponseData.decode(readValue(buffer)!);
+        return CreatePasskeyExtensionProps.decode(readValue(buffer)!);
       case 141:
-        return AuthPasskeyExtensionResult.decode(readValue(buffer)!);
+        return GetPasskeyAuthenticationResponseData.decode(readValue(buffer)!);
       case 142:
-        return GetPasskeyAuthenticationResponse.decode(readValue(buffer)!);
+        return AuthPasskeyExtensionResult.decode(readValue(buffer)!);
       case 143:
-        return RegisterGenerateOptionData.decode(readValue(buffer)!);
+        return GetPasskeyAuthenticationResponse.decode(readValue(buffer)!);
       case 144:
-        return RegisterGenerateOptionExcludeCredential.decode(readValue(buffer)!);
+        return RegisterGenerateOptionData.decode(readValue(buffer)!);
       case 145:
-        return RegisterGenerateOptionRp.decode(readValue(buffer)!);
+        return RegisterGenerateOptionExcludeCredential.decode(readValue(buffer)!);
       case 146:
-        return RegisterGenerateOptionUser.decode(readValue(buffer)!);
+        return RegisterGenerateOptionRp.decode(readValue(buffer)!);
       case 147:
-        return RegisterGenerateOptionPublicKeyParams.decode(readValue(buffer)!);
+        return RegisterGenerateOptionUser.decode(readValue(buffer)!);
       case 148:
-        return RegisterGenerateOptionAuthenticatorSelection.decode(readValue(buffer)!);
+        return RegisterGenerateOptionPublicKeyParams.decode(readValue(buffer)!);
       case 149:
-        return RegisterGenerateOptionExtension.decode(readValue(buffer)!);
+        return RegisterGenerateOptionAuthenticatorSelection.decode(readValue(buffer)!);
       case 150:
-        return RegisterVerifyResponse.decode(readValue(buffer)!);
+        return RegisterGenerateOptionExtension.decode(readValue(buffer)!);
       case 151:
-        return PrfExtensionInput.decode(readValue(buffer)!);
+        return RegisterVerifyResponse.decode(readValue(buffer)!);
       case 152:
-        return PrfExtensionOutput.decode(readValue(buffer)!);
+        return PrfExtensionInput.decode(readValue(buffer)!);
       case 153:
-        return LargeBlobExtensionRegistrationInput.decode(readValue(buffer)!);
+        return PrfExtensionOutput.decode(readValue(buffer)!);
       case 154:
-        return LargeBlobExtensionRegistrationOutput.decode(readValue(buffer)!);
+        return LargeBlobExtensionRegistrationInput.decode(readValue(buffer)!);
       case 155:
-        return LargeBlobExtensionAuthInput.decode(readValue(buffer)!);
+        return LargeBlobExtensionRegistrationOutput.decode(readValue(buffer)!);
       case 156:
+        return LargeBlobExtensionAuthInput.decode(readValue(buffer)!);
+      case 157:
         return LargeBlobExtensionAuthOutput.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -1886,5 +2008,45 @@ class PasskeyHostApi {
     )
     ;
     return pigeonVar_replyValue! as GetPasskeyAuthenticationResponseData;
+  }
+
+  /// Returns the client capabilities (synchronous)
+  Future<ClientCapabilities> getClientCapabilities() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.getClientCapabilities$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as ClientCapabilities;
+  }
+
+  /// Registers a passkey conditionally (opportunistic create, no UI)
+  Future<CreatePasskeyResponseData> registerConditionally(RegisterGenerateOptionData options) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.flutter_passkey_service.PasskeyHostApi.registerConditionally$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[options]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as CreatePasskeyResponseData;
   }
 }

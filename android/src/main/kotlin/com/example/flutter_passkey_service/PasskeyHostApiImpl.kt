@@ -99,6 +99,32 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
     }
     
     /**
+     * Stub: real implementation comes in a later task.
+     */
+    override fun getClientCapabilities(): ClientCapabilities {
+        throw notSupportedError("getClientCapabilities")
+    }
+
+    /**
+     * Stub: real implementation comes in a later task.
+     */
+    override fun registerConditionally(
+        options: RegisterGenerateOptionData,
+        callback: (Result<CreatePasskeyResponseData>) -> Unit
+    ) {
+        callback(Result.failure(notSupportedError("registerConditionally")))
+    }
+
+    private fun notSupportedError(method: String): FlutterError {
+        val flutterException = PasskeyException(
+            errorType = PasskeyErrorType.PLATFORM_NOT_SUPPORTED,
+            message = "$method is not implemented yet",
+            details = "$method is not implemented on Android"
+        )
+        return FlutterError("PASSKEY_ERROR", flutterException.message, flutterException)
+    }
+
+    /**
      * Gets the current activity context.
      */
     private fun getCurrentActivity(): Activity? {

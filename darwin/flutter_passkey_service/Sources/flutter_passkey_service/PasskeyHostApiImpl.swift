@@ -65,4 +65,21 @@ class PasskeyHostApiImpl: NSObject, PasskeyHostApi {
         }
         service.authenticate(request: request, completion: completion)
     }
+
+    // Stubs: real implementations come in later tasks.
+    func getClientCapabilities() throws -> ClientCapabilities {
+        throw notSupportedError("getClientCapabilities")
+    }
+
+    func registerConditionally(options: RegisterGenerateOptionData, completion: @escaping (Result<CreatePasskeyResponseData, Error>) -> Void) {
+        completion(.failure(notSupportedError("registerConditionally")))
+    }
+
+    private func notSupportedError(_ method: String) -> PigeonError {
+        pigeonError(PasskeyException(
+            errorType: .platformNotSupported,
+            message: "\(method) is not implemented yet",
+            details: "\(method) is not implemented on this platform"
+        ))
+    }
 }
