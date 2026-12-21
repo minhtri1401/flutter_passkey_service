@@ -39,15 +39,15 @@ try {
 
 | `errorType` | Category | Platforms | Source |
 |---|---|---|---|
-| `invalidParameters` | Input validation | Android, web | Android: `IllegalArgumentException` while building the request. Web: `TypeError` or `EncodingError` from the browser's JSON parse helpers or `navigator.credentials`. |
+| `invalidParameters` | Input validation | Android, web | Signal API: empty `rpId` (raised in Dart), or Android rejected the signal request JSON. Android: `IllegalArgumentException` while building the request. Web: `TypeError` or `EncodingError` from the browser's JSON parse helpers or `navigator.credentials`. |
 | `missingRequiredField` | Input validation | reserved | Not raised by 0.1.0. |
-| `invalidFormat` | Input validation | iOS, macOS, Android | Android: WebAuthn `DataError`, `InvalidCharacterError` or `SyntaxError`. iOS/macOS: `user.id` could not be base64url-decoded or decoded to zero bytes, or `prf.eval.first` is missing or not base64url. |
+| `invalidFormat` | Input validation | iOS, macOS, Android | Android: WebAuthn `DataError`, `InvalidCharacterError` or `SyntaxError`. iOS/macOS: `user.id` could not be base64url-decoded or decoded to zero bytes, or `prf.eval.first` is missing or not base64url. Signal API (all platforms, raised in Dart): an id is empty or not base64url; `details` names the field, such as `allAcceptedCredentialIds[1]`. |
 | `decodingChallenge` | Input validation | iOS, macOS | The `challenge` string is not valid base64url. |
 | `userCancelled` | User interaction | iOS, macOS, Android, web | See table above. |
 | `userTimeout` | User interaction | Android | WebAuthn `TimeoutError`. |
 | `userOptedOut` | User interaction | Android | WebAuthn `OptOutError`. |
 | `insufficientPermissions` | Permission | Android | `SecurityException` from Credential Manager. |
-| `securityViolation` | Permission | Android, web | WebAuthn `SecurityError`, typically an `rpId` that does not match `assetlinks.json` (Android) or the page origin (web). |
+| `securityViolation` | Permission | Android, web | Signal API: an Android security error, or web `SecurityError`. WebAuthn `SecurityError`, typically an `rpId` that does not match `assetlinks.json` (Android) or the page origin (web). |
 | `notAllowed` | Permission | Android | WebAuthn `NotAllowedError`. Common causes: `rpId` mismatch, missing user verification, request made without a foreground Activity. |
 | `domainNotAssociated` | Permission | iOS, macOS | See table above. |
 | `noCredentialsAvailable` | Credential | iOS, macOS, Android | See table above. |
@@ -57,18 +57,18 @@ try {
 | `invalidResponse` | Credential | iOS, macOS, Android | iOS/macOS: `ASAuthorizationError.invalidResponse`. Android: the provider's response JSON lacks a required field; `details` names it. |
 | `notHandled` | Credential | iOS, macOS | `ASAuthorizationError.notHandled` or `.notInteractive` (the request could not be shown). |
 | `failed` | Credential | iOS, macOS | `ASAuthorizationError.failed` with no recognized domain-association text. |
-| `platformNotSupported` | Platform | iOS, macOS, web | Web: an insecure context or missing `PublicKeyCredential`, and `registerConditionally` when `conditionalCreate` is not `true`. iOS/macOS: The OS is too old or the API does not exist on the platform; for example `registerConditionally` below iOS 18 / macOS 15. The deployment targets (iOS 16, macOS 13) stop the app installing on older OS versions, and extensions above the OS floor (largeBlob, PRF) are silently ignored rather than rejected. |
-| `operationNotSupported` | Platform | iOS, macOS, Android, web | Web: `NotSupportedError`. iOS/macOS: a `register` or `authenticate` call is still in progress; wait for it to finish. Android: WebAuthn `NotSupportedError`. The API exists but rejected this specific request. |
+| `platformNotSupported` | Platform | iOS, macOS, Android, web | Signal API: iOS/macOS below 26.0, an Android provider configuration problem, or a browser without the `PublicKeyCredential.signal*` static. Web: an insecure context or missing `PublicKeyCredential`, and `registerConditionally` when `conditionalCreate` is not `true`. iOS/macOS: The OS is too old or the API does not exist on the platform; for example `registerConditionally` below iOS 18 / macOS 15. The deployment targets (iOS 16, macOS 13) stop the app installing on older OS versions, and extensions above the OS floor (largeBlob, PRF) are silently ignored rather than rejected. |
+| `operationNotSupported` | Platform | iOS, macOS, Android, web | Web: `NotSupportedError` (also from the Signal API). iOS/macOS: a `register` or `authenticate` call is still in progress; wait for it to finish. Android: WebAuthn `NotSupportedError`. The API exists but rejected this specific request. |
 | `conditionalCreateNotPerformed` | Platform | iOS 18+, macOS 15+, Android, web | `registerConditionally` ended without showing UI, or was replaced by a later `register`, `authenticate` or `registerConditionally`. Ignore it and retry on the next sign-in. |
-| `systemError` | Platform | iOS, macOS, Android | iOS/macOS: no key window was available to present the passkey sheet (call after the first frame is rendered). Android: WebAuthn `QuotaExceededError`. |
+| `systemError` | Platform | iOS, macOS, Android | Android Signal API: rate limited. iOS/macOS: no key window was available to present the passkey sheet (call after the first frame is rendered). Android: WebAuthn `QuotaExceededError`. |
 | `networkError` | Platform | Android | WebAuthn `NetworkError`. Credential Manager may need network access to validate `assetlinks.json`. |
 | `domError` | WebAuthn | Android | Any other WebAuthn DOM error (`ConstraintError`, `EncodingError`, `InvalidStateError` during authentication, `OperationError`, and so on). Read `details` for the original message. |
-| `webauthnError` | WebAuthn | web | Any DOMException on web not listed in the Web table, and `InvalidStateError` during `authenticate`. Not raised on mobile. |
+| `webauthnError` | WebAuthn | web | Any DOMException on web not listed in the Web table (including other Signal API rejections), and `InvalidStateError` during `authenticate`. Not raised on mobile. |
 | `attestationError` | WebAuthn | reserved | Not raised by 0.1.0. |
 | `excludeCredentialsMatch` | WebAuthn | iOS, macOS, Android, web | Web: `InvalidStateError` during registration. Android `InvalidStateError` during registration; iOS 18+/macOS 15+ `ASAuthorizationError.matchedExcludedCredential`; iOS 16-17 `WKErrorDomain` code 8. |
 | `unexpectedAuthorizationResponse` | iOS specific | iOS, macOS | The system returned a credential type the plugin did not request. |
 | `wkErrorDomain` | iOS specific | iOS, macOS | An `NSError` outside `ASAuthorizationError` that the plugin does not classify. `details` holds the domain and code. |
-| `unknownError` | Unknown | iOS, macOS, Android | `ASAuthorizationError.unknown`, Android `CreateCredentialUnknownException`, or WebAuthn `UnknownError`. |
+| `unknownError` | Unknown | iOS, macOS, Android | Signal API: an error thrown by the system API (iOS/macOS) or any other Android failure. `ASAuthorizationError.unknown`, Android `CreateCredentialUnknownException`, or WebAuthn `UnknownError`. |
 | `unexpectedError` | Unknown | Android | Any exception not covered above. `details` holds the original message. |
 
 ## `platformNotSupported` or `operationNotSupported`

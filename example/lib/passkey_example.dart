@@ -19,6 +19,9 @@ class _PasskeyExampleState extends State<PasskeyExample> {
   ClientCapabilities? _capabilities;
   String? _capabilitiesError;
   bool _capabilitiesLoading = false;
+  // Last registered credential id (base64url), used by the Signal API buttons.
+  String? _lastCredentialId;
+  static const _exampleUserId = 'dXNlci0xMjM';
 
   @override
   void initState() {
@@ -76,6 +79,7 @@ class _PasskeyExampleState extends State<PasskeyExample> {
         _buildRegistrationOptions(),
       );
       setState(() {
+        _lastCredentialId = result.id;
         _status = 'Conditional registration succeeded!\nID: ${result.id}';
         _isLoading = false;
       });
@@ -116,6 +120,7 @@ class _PasskeyExampleState extends State<PasskeyExample> {
       final result = await FlutterPasskeyService.register(options);
 
       setState(() {
+        _lastCredentialId = result.id;
         _status = 'Passkey registered successfully!\nID: ${result.id}';
         _isLoading = false;
       });
@@ -210,6 +215,54 @@ class _PasskeyExampleState extends State<PasskeyExample> {
       _handleError(e);
     }
   }
+
+  /// Example: Signal API. Hints to the credential manager; success only
+  /// means the request was well-formed.
+  Future<void> _runSignal(String label, Future<void> Function() call) async {
+    setState(() {
+      _isLoading = true;
+      _status = '$label...';
+    });
+    try {
+      await call();
+      setState(() {
+        _status = '$label: sent (request was well-formed)';
+        _isLoading = false;
+      });
+    } catch (e) {
+      _handleError(e);
+    }
+  }
+
+  // 'AQID' is a fake base64url placeholder used until a passkey is registered.
+  Future<void> _signalUnknownCredential() => _runSignal(
+    'Signal unknown credential',
+    () => FlutterPasskeyService.signalUnknownCredential(
+      rpId: _rpId,
+      credentialId: _lastCredentialId ?? 'AQID',
+    ),
+  );
+
+  Future<void> _signalAllAcceptedCredentials() => _runSignal(
+    'Signal all accepted credentials',
+    () => FlutterPasskeyService.signalAllAcceptedCredentials(
+      rpId: _rpId,
+      userId: _exampleUserId,
+      // Empty before any registration: an empty list means "this user has no
+      // passkeys left".
+      allAcceptedCredentialIds: [?_lastCredentialId],
+    ),
+  );
+
+  Future<void> _signalCurrentUserDetails() => _runSignal(
+    'Signal current user details',
+    () => FlutterPasskeyService.signalCurrentUserDetails(
+      rpId: _rpId,
+      userId: _exampleUserId,
+      name: 'user@example.com',
+      displayName: 'John Doe',
+    ),
+  );
 
   void _handleError(dynamic error) {
     setState(() {
@@ -342,6 +395,21 @@ class _PasskeyExampleState extends State<PasskeyExample> {
               ),
               value: _useSecurityKey,
               onChanged: (v) => setState(() => _useSecurityKey = v),
+            ),
+            SizedBox(height: 8),
+            Text('Signal API', style: Theme.of(context).textTheme.titleMedium),
+            SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _isLoading ? null : _signalUnknownCredential,
+              child: Text('Signal unknown credential'),
+            ),
+            OutlinedButton(
+              onPressed: _isLoading ? null : _signalAllAcceptedCredentials,
+              child: Text('Signal all accepted credentials'),
+            ),
+            OutlinedButton(
+              onPressed: _isLoading ? null : _signalCurrentUserDetails,
+              child: Text('Signal current user details'),
             ),
             SizedBox(height: 8),
             _buildCapabilitiesCard(),

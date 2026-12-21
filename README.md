@@ -14,7 +14,7 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 |---|---|
 | **What it does** | Create a passkey (`register`) and sign in with a passkey (`authenticate`) using Face ID, Touch ID, fingerprint or device PIN |
 | **Platforms** | iOS 16+, macOS 13+, Android API 28+ (library minSdk 23), web (secure context, browser with WebAuthn); Android build needs JDK 17+ and Flutter 3.44+ |
-| **Not supported** | Windows, Linux, conditional get / passkey autofill |
+| **Not supported** | Windows, Linux, conditional get / passkey autofill (not in 0.2.0) |
 | **Backend** | Any WebAuthn relying-party server (SimpleWebAuthn, webauthn4j, py_webauthn, go-webauthn, Corbado, Hanko, ...) |
 | **Extensions** | PRF (iOS 18+ / macOS 15+ / Android), largeBlob (iOS 17+ / macOS 14+ / Android), credProps |
 | **Native APIs** | `ASAuthorizationPlatformPublicKeyCredentialProvider` and `ASAuthorizationSecurityKeyPublicKeyCredentialProvider` (Darwin), `androidx.credentials.CredentialManager` 1.6.0 (Android), `navigator.credentials` (web) |
@@ -40,6 +40,7 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
   - [Check capabilities](#6-check-capabilities)
   - [Conditional passkey upgrade](#7-conditional-passkey-upgrade)
   - [Security keys](#8-security-keys)
+  - [Signal API](#9-signal-api)
 - [Advanced Usage](#️-advanced-usage)
 - [How it compares](#how-it-compares)
 - [FAQ](#faq)
@@ -60,6 +61,7 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 - **Client Capabilities**: `getClientCapabilities()` reports which passkey features the device exposes, without showing UI.
 - **Conditional Passkey Upgrade**: `registerConditionally()` offers a passkey right after a password sign-in (iOS 18+ / macOS 15+ / Android, and browsers that report `conditionalCreate`).
 - **Security Keys on Apple**: hardware security keys are offered on iOS and macOS through `authenticatorAttachment` and `hints`. On web the browser decides which authenticators to show.
+- **Signal API**: `signalUnknownCredential`, `signalAllAcceptedCredentials` and `signalCurrentUserDetails` hint to the credential manager which passkeys your server still accepts (iOS/macOS 26.0+, Android, browsers that expose `PublicKeyCredential.signal*`).
 - **Type-Safe API**: Reliable Flutter-to-native communication generated with Pigeon.
 - **JSON Serialization**: Easy conversion to and from server JSON responses.
 
@@ -72,9 +74,13 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 | **Android** | API 28+ (9.0)  | Credential Manager (`androidx.credentials` 1.6.0). WebAuthn JSON fields are forwarded to the provider as sent; `credProps.rk` is reported as false when the provider omits it. Library minSdk is 23; passkeys require Google Play services on Android 9+. The Android module compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain (example built with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20); apps need JDK 17+ and Flutter 3.44+. |
 | **Web** | Browser with WebAuthn, on https or `localhost` | `register` and `authenticate` call `navigator.credentials.create` / `get`. Options use `PublicKeyCredential.parseCreationOptionsFromJSON` / `parseRequestOptionsFromJSON` when the browser has them, with a built-in base64url fallback otherwise; responses use `credential.toJSON()` when present. `getClientCapabilities()` uses the browser's `PublicKeyCredential.getClientCapabilities()` when available and probes individual APIs otherwise. `registerConditionally` runs only when the browser reports `conditionalCreate`. The browser decides hints and `authenticatorAttachment`; `preferImmediatelyAvailableCredentials` is ignored. Works with dart2js and dart2wasm. See the [web guide](./doc/guides/web.md). |
 
+Building for iOS/macOS requires Xcode 26.2+ (the plugin references `ASCredentialDataManager` for the Signal API). The minimum deployment targets above are unchanged.
+
 Both Swift Package Manager and CocoaPods are supported on iOS and macOS via the shared `darwin/` package.
 
 ## 🚀 Installation
+
+**Building for iOS/macOS requires Xcode 26.2+.**
 
 Add `flutter_passkey_service` to your `pubspec.yaml`:
 
@@ -383,6 +389,34 @@ final customOptions = RegisterGenerateOptionData(
 );
 ```
 
+### 9. Signal API
+
+Tell the credential manager what your server knows, so it can hide stale passkeys or refresh an account label. These are fire-and-forget hints: success means the request was well-formed, not that anything changed. Ids are base64url.
+
+```dart
+// A sign-in failed because the server does not know this credential id.
+await FlutterPasskeyService.signalUnknownCredential(
+  rpId: 'example.com',
+  credentialId: credentialId,
+);
+
+// Signed-in user: pass EVERY id the server still accepts.
+await FlutterPasskeyService.signalAllAcceptedCredentials(
+  rpId: 'example.com',
+  userId: userId,
+  allAcceptedCredentialIds: acceptedIds,
+);
+
+await FlutterPasskeyService.signalCurrentUserDetails(
+  rpId: 'example.com',
+  userId: userId,
+  name: 'user@example.com',
+  displayName: 'John Doe', // ignored on iOS/macOS
+);
+```
+
+Needs iOS/macOS 26.0+ (older throws `platformNotSupported`), Android via Credential Manager (provider-dependent), or a browser that exposes `PublicKeyCredential.signal*`. An incomplete `allAcceptedCredentialIds` list can hide valid passkeys. See the [Signal API guide](./doc/guides/signal-api.md), including the key-rotation recipe.
+
 ## How it compares
 
 Facts below were checked against each package's pub.dev page on 2026-10-03. Verify before choosing; both projects move quickly.
@@ -397,7 +431,10 @@ Facts below were checked against each package's pub.dev page on 2026-10-03. Veri
 | Platform channel | Pigeon (generated, type-safe) | Federated plugin | Federated plugin |
 | Security keys | Yes on iOS / macOS (see [guide](./doc/guides/capabilities-and-security-keys.md)); Android via the provider | Not documented on pub.dev as of 2026-10 | n/a |
 | Conditional create | Yes (iOS 18+, macOS 15+, Android, browsers that report `conditionalCreate`) | Not documented on pub.dev as of 2026-10 | n/a |
+| Signal API | Yes (iOS 26.0+, macOS 26.0+, Android, browsers that expose `PublicKeyCredential.signal*`) | Not checked | n/a |
 | License | MIT | BSD-3-Clause | BSD-3-Clause |
+
+Rows marked 'Not checked' were added after 2026-10-03.
 
 Choose **flutter_passkey_service** when you want a small, backend-agnostic passkey client for iOS, macOS, Android and web with PRF and largeBlob. Choose **passkeys** when you also need Windows. Use **local_auth** only for gating UI behind a biometric check, since it produces nothing a server can verify.
 
@@ -434,7 +471,10 @@ Yes, up to about 1 KB with the largeBlob extension. Register with `enableLargeBl
 Yes. On iOS and macOS, set `authenticatorAttachment: 'cross-platform'` or pass `hints` (such as `'security-key'`) and the plugin also requests a security key. With neither, only platform passkeys are offered. On Android the request JSON is forwarded and the provider decides; on web the browser decides. See [Security keys](#8-security-keys).
 
 **Does it support conditional UI (passkey autofill)?**
-Conditional create, yes: `registerConditionally()` upgrades a password sign-in to a passkey (iOS 18+ / macOS 15+ / Android / browsers that report `conditionalCreate`). Conditional get (autofill in a text field) is not supported yet.
+Conditional create, yes: `registerConditionally()` upgrades a password sign-in to a passkey (iOS 18+ / macOS 15+ / Android / browsers that report `conditionalCreate`). Conditional get (passkey autofill in a text field) is not in 0.2.0.
+
+**How do I keep passkeys in sync with my server?**
+Use the Signal API: `signalAllAcceptedCredentials` after the server changes a user's credentials, `signalUnknownCredential` after a sign-in with an id the server does not know, and `signalCurrentUserDetails` after a name change. For key rotation, register the new passkey, let the server store it and delete the old one, then pass every remaining id to `signalAllAcceptedCredentials`. See the [Signal API guide](./doc/guides/signal-api.md).
 
 **How is this different from local_auth?**
 `local_auth` shows a biometric prompt and returns a boolean; nothing is sent to a server. `flutter_passkey_service` produces a signed WebAuthn assertion that your server verifies, so it replaces the password rather than guarding the UI.
@@ -447,6 +487,7 @@ Conditional create, yes: `registerConditionally()` upgrades a password sign-in t
 - [Error reference](./doc/guides/error-reference.md): every `PasskeyErrorType` value, which platform raises it, and what to do.
 - [Server integration](./doc/guides/server-integration.md): JSON shapes, base64url rules, user handle and origin handling.
 - [Capabilities and security keys](./doc/guides/capabilities-and-security-keys.md): `getClientCapabilities()` per platform, the conditional upgrade flow, security-key and `hints` rules.
+- [Signal API](./doc/guides/signal-api.md): when to call each signal method, per-platform behaviour, errors and the key-rotation recipe.
 - [Flutter web](./doc/guides/web.md): setup, `rpId` and origin rules, option conversion, capabilities, conditional create, error mapping and limitations.
 - [Troubleshooting](./doc/guides/troubleshooting.md): domain association, "no credentials", emulators, macOS entitlements, web.
 - [Deriving a Key Encryption Key with PRF](./kek_feature_article.md) and [storing data with largeBlob](./large_blob_article.md).

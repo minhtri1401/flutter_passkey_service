@@ -14,6 +14,16 @@ class _FakePlatform extends FlutterPasskeyServicePlatform
         prf: false,
         securityKey: null,
       );
+
+  String? lastUnknownCredentialId;
+
+  @override
+  Future<void> signalUnknownCredential({
+    required String rpId,
+    required String credentialId,
+  }) async {
+    lastUnknownCredentialId = credentialId;
+  }
 }
 
 void main() {
@@ -24,7 +34,12 @@ void main() {
   testWidgets('renders capabilities, conditional button and toggle', (
     tester,
   ) async {
-    FlutterPasskeyServicePlatform.instance = _FakePlatform();
+    final fake = _FakePlatform();
+    FlutterPasskeyServicePlatform.instance = fake;
+
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
 
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
@@ -38,5 +53,13 @@ void main() {
     expect(find.text('Register conditionally'), findsOneWidget);
     expect(find.text('Use security key'), findsOneWidget);
     expect(find.byType(Switch), findsOneWidget);
+    expect(find.text('Signal unknown credential'), findsOneWidget);
+    expect(find.text('Signal all accepted credentials'), findsOneWidget);
+    expect(find.text('Signal current user details'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Signal unknown credential'));
+    await tester.tap(find.text('Signal unknown credential'));
+    await tester.pumpAndSettle();
+    expect(fake.lastUnknownCredentialId, 'AQID');
   });
 }

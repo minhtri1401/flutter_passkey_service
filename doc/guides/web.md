@@ -11,6 +11,7 @@ This guide covers running `flutter_passkey_service` in a Flutter web app: setup,
 - `registerConditionally()` runs a conditional create when the browser supports it.
 - Errors are thrown as `PasskeyException` with a typed `PasskeyErrorType`.
 - Both dart2js and dart2wasm builds work (`flutter build web --wasm`).
+- `signalUnknownCredential`, `signalAllAcceptedCredentials` and `signalCurrentUserDetails` work where the browser exposes the matching `PublicKeyCredential.signal*` static; otherwise they throw `platformNotSupported`. See the [Signal API guide](./signal-api.md).
 
 Not supported: conditional get / passkey autofill (Flutter's text input element does not carry `autocomplete="username webauthn"`), Windows and Linux.
 
@@ -108,6 +109,7 @@ In Chrome and Safari, on `localhost` and on your https domain:
 ## Related
 
 - [Capabilities and security keys](./capabilities-and-security-keys.md)
+- [Signal API](./signal-api.md)
 - [Error reference](./error-reference.md)
 - [Server integration](./server-integration.md)
 - [Troubleshooting](./troubleshooting.md)

@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### ⚠️ Breaking
 - **`appid` is now `String?`:** `AuthGenerateOptionExtension.appid` was a `bool?`; per WebAuthn it is the FIDO U2F AppID URL. Migration: pass the AppID URL (for example `'https://example.com/app-id.json'`) instead of `true`, or `null` to omit. The `clientExtensionResults.appid` output stays a `bool?`.
 
+- **Xcode 26.2+ for iOS/macOS builds:** the plugin references `ASCredentialDataManager` (Signal API), so building for iOS or macOS requires Xcode 26.2 or newer. Deployment targets are unchanged (iOS 16, macOS 13).
+
 - **Android toolchain:** the plugin's Android module now compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain. It no longer applies `kotlin-android` itself; it relies on AGP 9 built-in Kotlin or on Flutter's Gradle plugin applying it. Apps need JDK 17+ and Flutter 3.44.0 or newer. The example app builds with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20.
 
 - **Possible break:** `PasskeyErrorType.conditionalCreateNotPerformed` is a new enum case. Exhaustive `switch` statements over `PasskeyErrorType` without a `default` branch will stop compiling. Later changes may add more cases to this list.
@@ -21,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `hints` parameter on `createRegistrationOptions` and `createAuthenticationOptions`.
 - Security key support on iOS and macOS, driven by `authenticatorAttachment` and `hints`. PRF and largeBlob are not applied to security keys.
 - New guide `doc/guides/capabilities-and-security-keys.md`.
+- Signal API: `FlutterPasskeyService.signalUnknownCredential`, `signalAllAcceptedCredentials` and `signalCurrentUserDetails` hint to the credential manager which passkeys the server still accepts. Android uses `CredentialManager.signalCredentialState`; iOS/macOS 26.0+ use `ASCredentialUpdater` (26.0-26.1) or `ASCredentialDataManager` (26.2+); web uses `PublicKeyCredential.signal*` when the browser exposes it. Success only means the request was well-formed. `displayName` is ignored on Apple platforms. Ids are validated as base64url in Dart. New guide `doc/guides/signal-api.md` with a key-rotation recipe.
 
 ### Changed
 - `appid` is passed through on Android and accepted but ignored on iOS/macOS for non-browser apps (Apple restricts it to web browsers); `clientExtensionResults.appid` is always null there.
