@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New guide `doc/guides/capabilities-and-security-keys.md`.
 
 ### Changed
-- iOS 17.5 / macOS 14.5+ apply `appid` to security-key assertions and report `clientExtensionResults.appid` for them; platform passkeys and older systems ignore it.
+- `appid` is passed through on Android and accepted but ignored on iOS/macOS for non-browser apps (Apple restricts it to web browsers); `clientExtensionResults.appid` is always null there.
 - On iOS and macOS, `authenticatorAttachment: 'cross-platform'` now offers security keys alongside platform passkeys. Servers that already send `cross-platform` will show the security-key option to Apple users.
 
 ## [0.1.0] - 2026-09-20

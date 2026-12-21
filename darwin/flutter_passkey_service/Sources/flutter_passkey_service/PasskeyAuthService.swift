@@ -285,11 +285,8 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
         if let uv = userVerificationPreference(from: request.userVerification) {
             assertion.userVerificationPreference = uv
         }
-        // The legacy U2F AppID is only applied on iOS 17.5 / macOS 14.5+; on older systems it is
-        // silently ignored. Platform passkeys never use appid.
-        if #available(iOS 17.5, macOS 14.5, *), let appid = request.extensions?.appid {
-            assertion.appID = appid
-        }
+        // appid is accepted but ignored: `ASAuthorizationSecurityKeyPublicKeyCredentialAssertionRequest.appID`
+        // is a web-browser-only option, and the system rejects it for other apps.
         return assertion
     }
 

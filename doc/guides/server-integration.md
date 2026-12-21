@@ -125,4 +125,4 @@ Fields on `GetPasskeyAuthenticationResponseData` to send back:
 
 ## Fields with no platform API
 
-iOS and macOS ignore `pubKeyCredParams`, `timeout`, `hints`, `attestationFormats`, `residentKey`, and `requireResidentKey` because `AuthenticationServices` exposes no setting for them. The `appid` extension input is a string (the U2F AppID URL). Apple applies it only to security-key requests on iOS 17.5 / macOS 14.5 or newer and ignores it otherwise; `clientExtensionResults.appid` is a boolean that Apple reports only for security-key assertions on those versions. Android forwards every field to the provider as JSON.
+iOS and macOS ignore `pubKeyCredParams`, `timeout`, `hints`, `attestationFormats`, `residentKey`, and `requireResidentKey` because `AuthenticationServices` exposes no setting for them. The `appid` extension input is a string (the U2F AppID URL). It is passed through on Android and accepted but ignored on iOS/macOS for non-browser apps; `clientExtensionResults.appid` is therefore always null on Apple.

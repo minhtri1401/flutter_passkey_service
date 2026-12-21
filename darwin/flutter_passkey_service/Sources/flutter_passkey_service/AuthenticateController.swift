@@ -73,14 +73,6 @@ class AuthenticateController: NSObject, ASAuthorizationControllerDelegate, ASAut
                 }
             }
 
-            // appid output: only security-key assertions report it, and only on iOS 17.5 / macOS 14.5+.
-            var appidOutput: Bool? = nil
-            if #available(iOS 17.5, macOS 14.5, *) {
-                if let securityKeyAssertion = r as? ASAuthorizationSecurityKeyPublicKeyCredentialAssertion {
-                    appidOutput = securityKeyAssertion.appID
-                }
-            }
-
             let response = GetPasskeyAuthenticationResponseData(
                 authenticatorAttachment: r is ASAuthorizationSecurityKeyPublicKeyCredentialAssertion ? "cross-platform" : "platform", id: r.credentialID.toBase64URL(),
                 rawId: r.credentialID.toBase64URL(),
@@ -91,7 +83,7 @@ class AuthenticateController: NSObject, ASAuthorizationControllerDelegate, ASAut
                     userHandle: r.userID?.toBase64URL()
                 ),
                 type: "public-key",
-                clientExtensionResults: AuthPasskeyExtensionResult(appid: appidOutput, prf: prfOutput, largeBlob: largeBlobOutput),
+                clientExtensionResults: AuthPasskeyExtensionResult(appid: nil, prf: prfOutput, largeBlob: largeBlobOutput),
                 username: ""
             )
             completion?(.success(response))
