@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'package:flutter/services.dart';
+import 'dart:typed_data';
+import 'flutter_passkey_service_platform_interface.dart';
 import 'pigeons/messages.g.dart';
 
 /// Main API class for Flutter Passkey Service
@@ -13,15 +14,7 @@ class FlutterPasskeyService {
   static Future<CreatePasskeyResponseData> register(
     RegisterGenerateOptionData options,
   ) async {
-    try {
-      final hostApi = PasskeyHostApi();
-      return await hostApi.register(options);
-    } catch (e) {
-      if (e is PlatformException && e.details is PasskeyException) {
-        throw e.details as PasskeyException;
-      }
-      rethrow;
-    }
+    return FlutterPasskeyServicePlatform.instance.register(options);
   }
 
   /// Authenticates the user with an existing passkey
@@ -33,15 +26,7 @@ class FlutterPasskeyService {
   static Future<GetPasskeyAuthenticationResponseData> authenticate(
     AuthGenerateOptionResponseData request,
   ) async {
-    try {
-      final hostApi = PasskeyHostApi();
-      return await hostApi.authenticate(request);
-    } catch (e) {
-      if (e is PlatformException && e.details is PasskeyException) {
-        throw e.details as PasskeyException;
-      }
-      rethrow;
-    }
+    return FlutterPasskeyServicePlatform.instance.authenticate(request);
   }
 
   /// Helper method to create registration options
@@ -161,7 +146,8 @@ class FlutterPasskeyService {
               largeBlob: largeBlobInput,
             )
           : null,
-      preferImmediatelyAvailableCredentials: preferImmediatelyAvailableCredentials,
+      preferImmediatelyAvailableCredentials:
+          preferImmediatelyAvailableCredentials,
     );
   }
 
@@ -223,8 +209,8 @@ class FlutterPasskeyService {
                 (cred) => RegisterGenerateOptionExcludeCredential(
                   id: cred['id'] as String,
                   type: cred['type'] as String? ?? 'public-key',
-                  transports:
-                      (cred['transports'] as List<dynamic>?)?.cast<String>(),
+                  transports: (cred['transports'] as List<dynamic>?)
+                      ?.cast<String>(),
                 ),
               )
               .toList() ??
@@ -235,11 +221,13 @@ class FlutterPasskeyService {
       extensions: RegisterGenerateOptionExtension(
         credProps: json['extensions']?['credProps'] as bool? ?? true,
         prf: _parsePrfExtensionInput(json['extensions']?['prf']),
-        largeBlob: _parseLargeBlobRegistrationInput(json['extensions']?['largeBlob']),
+        largeBlob: _parseLargeBlobRegistrationInput(
+          json['extensions']?['largeBlob'],
+        ),
       ),
       hints: (json['hints'] as List<dynamic>?)?.cast<String>(),
-      attestationFormats:
-          (json['attestationFormats'] as List<dynamic>?)?.cast<String>(),
+      attestationFormats: (json['attestationFormats'] as List<dynamic>?)
+          ?.cast<String>(),
     );
   }
 
@@ -273,8 +261,8 @@ class FlutterPasskeyService {
                 (cred) => AuthGenerateOptionAllowCredential(
                   id: cred['id'] as String,
                   type: cred['type'] as String? ?? 'public-key',
-                  transports:
-                      (cred['transports'] as List<dynamic>?)?.cast<String>(),
+                  transports: (cred['transports'] as List<dynamic>?)
+                      ?.cast<String>(),
                 ),
               )
               .toList() ??
@@ -282,15 +270,17 @@ class FlutterPasskeyService {
       timeout: json['timeout'] as int?,
       userVerification: json['userVerification'] as String?,
       hints: (json['hints'] as List<dynamic>?)?.cast<String>(),
-      extensions:
-          json['extensions'] != null
-              ? AuthGenerateOptionExtension(
-                appid: json['extensions']['appid'] as bool?,
-                prf: _parsePrfExtensionInput(json['extensions']['prf']),
-                largeBlob: _parseLargeBlobAuthInput(json['extensions']['largeBlob']),
-              )
-              : null,
-      preferImmediatelyAvailableCredentials: json['preferImmediatelyAvailableCredentials'] as bool?,
+      extensions: json['extensions'] != null
+          ? AuthGenerateOptionExtension(
+              appid: json['extensions']['appid'] as bool?,
+              prf: _parsePrfExtensionInput(json['extensions']['prf']),
+              largeBlob: _parseLargeBlobAuthInput(
+                json['extensions']['largeBlob'],
+              ),
+            )
+          : null,
+      preferImmediatelyAvailableCredentials:
+          json['preferImmediatelyAvailableCredentials'] as bool?,
     );
   }
 
@@ -333,7 +323,9 @@ class FlutterPasskeyService {
       final evalJson = prfJson['eval'] as Map?;
       if (evalJson != null) {
         return PrfExtensionInput(
-          eval: evalJson.map((key, value) => MapEntry(key.toString(), value?.toString())),
+          eval: evalJson.map(
+            (key, value) => MapEntry(key.toString(), value?.toString()),
+          ),
         );
       }
       return PrfExtensionInput(); // Empty PRF for credential creation enablement tests
@@ -342,7 +334,9 @@ class FlutterPasskeyService {
   }
 
   /// Helper method to parse largeBlob registration input from JSON
-  static LargeBlobExtensionRegistrationInput? _parseLargeBlobRegistrationInput(dynamic json) {
+  static LargeBlobExtensionRegistrationInput? _parseLargeBlobRegistrationInput(
+    dynamic json,
+  ) {
     if (json == null) return null;
     if (json is Map) {
       return LargeBlobExtensionRegistrationInput(
@@ -453,21 +447,24 @@ extension AuthGenerateOptionResponseDataExtension
       if (timeout != null) 'timeout': timeout,
       if (userVerification != null) 'userVerification': userVerification,
       if (hints != null) 'hints': hints,
-      if (extensions != null) 'extensions': {
-        if (extensions!.appid != null) 'appid': extensions!.appid,
-        if (extensions!.prf != null && extensions!.prf!.eval != null)
-          'prf': {'eval': extensions!.prf!.eval},
-        if (extensions!.prf != null && extensions!.prf!.eval == null)
-          'prf': {},
-        if (extensions!.largeBlob != null) 'largeBlob': {
-          if (extensions!.largeBlob!.read != null)
-            'read': extensions!.largeBlob!.read,
-          if (extensions!.largeBlob!.write != null)
-            'write': base64Url.encode(extensions!.largeBlob!.write!),
+      if (extensions != null)
+        'extensions': {
+          if (extensions!.appid != null) 'appid': extensions!.appid,
+          if (extensions!.prf != null && extensions!.prf!.eval != null)
+            'prf': {'eval': extensions!.prf!.eval},
+          if (extensions!.prf != null && extensions!.prf!.eval == null)
+            'prf': {},
+          if (extensions!.largeBlob != null)
+            'largeBlob': {
+              if (extensions!.largeBlob!.read != null)
+                'read': extensions!.largeBlob!.read,
+              if (extensions!.largeBlob!.write != null)
+                'write': base64Url.encode(extensions!.largeBlob!.write!),
+            },
         },
-      },
       if (preferImmediatelyAvailableCredentials != null)
-        'preferImmediatelyAvailableCredentials': preferImmediatelyAvailableCredentials,
+        'preferImmediatelyAvailableCredentials':
+            preferImmediatelyAvailableCredentials,
     };
   }
 

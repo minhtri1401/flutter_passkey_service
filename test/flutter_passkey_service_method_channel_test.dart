@@ -1,27 +1,113 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_passkey_service/flutter_passkey_service.dart';
+import 'package:flutter_passkey_service/pigeons/messages.g.dart';
 import 'package:flutter_passkey_service/flutter_passkey_service_method_channel.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  MethodChannelFlutterPasskeyService platform = MethodChannelFlutterPasskeyService();
+  MethodChannelFlutterPasskeyService platform =
+      MethodChannelFlutterPasskeyService();
   const MethodChannel channel = MethodChannel('flutter_passkey_service');
 
   setUp(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      channel,
-      (MethodCall methodCall) async {
-        return '42';
-      },
-    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall methodCall) async {
+          return '42';
+        });
   });
 
   tearDown(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
   });
 
   test('getPlatformVersion', () async {
     expect(await platform.getPlatformVersion(), '42');
+  });
+
+  hostApiErrorTests();
+}
+
+class _ThrowingHostApi implements PasskeyHostApi {
+  _ThrowingHostApi(this.error);
+  final Object error;
+
+  @override
+  Future<CreatePasskeyResponseData> register(
+    RegisterGenerateOptionData options,
+  ) async => throw error;
+
+  @override
+  Future<GetPasskeyAuthenticationResponseData> authenticate(
+    AuthGenerateOptionResponseData request,
+  ) async => throw error;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void hostApiErrorTests() {
+  final regOptions = FlutterPasskeyService.createRegistrationOptions(
+    challenge: 'c',
+    rpName: 'rp',
+    rpId: 'example.com',
+    userId: 'dXNlcg',
+    username: 'u',
+  );
+  final authOptions = FlutterPasskeyService.createAuthenticationOptions(
+    challenge: 'c',
+    rpId: 'example.com',
+  );
+  final passkeyEx = PasskeyException(
+    errorType: PasskeyErrorType.invalidParameters,
+    message: 'm',
+    details: 'd',
+  );
+
+  group('MethodChannelFlutterPasskeyService error unwrapping', () {
+    test(
+      'register unwraps PlatformException(details: PasskeyException)',
+      () async {
+        final p = MethodChannelFlutterPasskeyService(
+          hostApi: _ThrowingHostApi(
+            PlatformException(code: 'x', details: passkeyEx),
+          ),
+        );
+        await expectLater(p.register(regOptions), throwsA(same(passkeyEx)));
+      },
+    );
+
+    test(
+      'authenticate unwraps PlatformException(details: PasskeyException)',
+      () async {
+        final p = MethodChannelFlutterPasskeyService(
+          hostApi: _ThrowingHostApi(
+            PlatformException(code: 'x', details: passkeyEx),
+          ),
+        );
+        await expectLater(
+          p.authenticate(authOptions),
+          throwsA(same(passkeyEx)),
+        );
+      },
+    );
+
+    test('register rethrows other PlatformException unchanged', () async {
+      final e = PlatformException(code: 'other', details: 'plain');
+      final p = MethodChannelFlutterPasskeyService(
+        hostApi: _ThrowingHostApi(e),
+      );
+      await expectLater(p.register(regOptions), throwsA(same(e)));
+    });
+
+    test('authenticate rethrows other PlatformException unchanged', () async {
+      final e = PlatformException(code: 'other', details: 'plain');
+      final p = MethodChannelFlutterPasskeyService(
+        hostApi: _ThrowingHostApi(e),
+      );
+      await expectLater(p.authenticate(authOptions), throwsA(same(e)));
+    });
   });
 }

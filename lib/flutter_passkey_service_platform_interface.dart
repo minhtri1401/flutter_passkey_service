@@ -1,6 +1,7 @@
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import 'flutter_passkey_service_method_channel.dart';
+import 'pigeons/messages.g.dart';
 
 abstract class FlutterPasskeyServicePlatform extends PlatformInterface {
   /// Constructs a FlutterPasskeyServicePlatform.
@@ -8,7 +9,8 @@ abstract class FlutterPasskeyServicePlatform extends PlatformInterface {
 
   static final Object _token = Object();
 
-  static FlutterPasskeyServicePlatform _instance = MethodChannelFlutterPasskeyService();
+  static FlutterPasskeyServicePlatform _instance =
+      MethodChannelFlutterPasskeyService();
 
   /// The default instance of [FlutterPasskeyServicePlatform] to use.
   ///
@@ -25,5 +27,19 @@ abstract class FlutterPasskeyServicePlatform extends PlatformInterface {
 
   Future<String?> getPlatformVersion() {
     throw UnimplementedError('platformVersion() has not been implemented.');
+  }
+
+  /// Registers a new passkey.
+  Future<CreatePasskeyResponseData> register(
+    RegisterGenerateOptionData options,
+  ) {
+    throw UnimplementedError('register() has not been implemented.');
+  }
+
+  /// Authenticates with an existing passkey.
+  Future<GetPasskeyAuthenticationResponseData> authenticate(
+    AuthGenerateOptionResponseData request,
+  ) {
+    throw UnimplementedError('authenticate() has not been implemented.');
   }
 }
