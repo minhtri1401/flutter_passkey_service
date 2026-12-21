@@ -2,13 +2,14 @@
 
 > Flutter plugin for passkey (WebAuthn / FIDO2) registration and sign-in on iOS 16+, macOS 13+ and Android API 28+. It wraps Apple AuthenticationServices and Android Credential Manager behind one type-safe Dart API, works with any WebAuthn server, and supports the PRF (key derivation) and largeBlob WebAuthn extensions. MIT licensed. Package name on pub.dev: `flutter_passkey_service`.
 
-Public API (all static on `FlutterPasskeyService`): `register`, `authenticate`, `createRegistrationOptions`, `createAuthenticationOptions`, `createRegistrationOptionsFromJson`, `createAuthenticationOptionsFromJson`, `createRegistrationOptionsFromJsonString`, `createAuthenticationOptionsFromJsonString`. Errors surface as `PasskeyException` with a typed `PasskeyErrorType` enum. Not supported: Flutter web, Windows, Linux, hardware security keys, conditional UI / passkey autofill.
+Public API (all static on `FlutterPasskeyService`): `register`, `authenticate`, `getClientCapabilities`, `registerConditionally`, `createRegistrationOptions`, `createAuthenticationOptions` (both accept `hints`), `createRegistrationOptionsFromJson`, `createAuthenticationOptionsFromJson`, `createRegistrationOptionsFromJsonString`, `createAuthenticationOptionsFromJsonString`. Errors surface as `PasskeyException` with a typed `PasskeyErrorType` enum. Not supported: Flutter web, Windows, Linux, conditional get / passkey autofill. Security keys are offered on iOS/macOS via `authenticatorAttachment` and `hints`; conditional create is `registerConditionally`.
 
 ## Documentation
 
 - [README](https://github.com/minhtri1401/flutter_passkey_service/blob/main/README.md): installation, domain verification, registration and authentication flows, PRF and largeBlob usage, FAQ, comparison with alternatives
 - [API reference (pub.dev)](https://pub.dev/documentation/flutter_passkey_service/latest/): generated Dart API docs for every class and method
 - [Error reference](https://github.com/minhtri1401/flutter_passkey_service/blob/main/doc/guides/error-reference.md): every `PasskeyErrorType` value, which platform raises it, and what to do
+- [Capabilities and security keys](https://github.com/minhtri1401/flutter_passkey_service/blob/main/doc/guides/capabilities-and-security-keys.md): `getClientCapabilities()` per platform, conditional passkey upgrade, security-key and `hints` rules
 - [Server integration guide](https://github.com/minhtri1401/flutter_passkey_service/blob/main/doc/guides/server-integration.md): JSON shapes exchanged with a WebAuthn relying-party server, base64url rules, user handle handling
 - [Troubleshooting](https://github.com/minhtri1401/flutter_passkey_service/blob/main/doc/guides/troubleshooting.md): domain association failures, "no credentials", simulator and emulator limits, macOS entitlements
 - [CHANGELOG](https://github.com/minhtri1401/flutter_passkey_service/blob/main/CHANGELOG.md): release notes including the 0.1.0 breaking changes and migration steps

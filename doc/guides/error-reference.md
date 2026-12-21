@@ -57,8 +57,9 @@ try {
 | `invalidResponse` | Credential | iOS, macOS, Android | iOS/macOS: `ASAuthorizationError.invalidResponse`. Android: the provider's response JSON lacks a required field; `details` names it. |
 | `notHandled` | Credential | iOS, macOS | `ASAuthorizationError.notHandled` or `.notInteractive` (the request could not be shown). |
 | `failed` | Credential | iOS, macOS | `ASAuthorizationError.failed` with no recognized domain-association text. |
-| `platformNotSupported` | Platform | reserved | Not raised by 0.1.0. The deployment targets (iOS 16, macOS 13) stop the app installing on older OS versions, and extensions above the OS floor (largeBlob, PRF) are silently ignored rather than rejected. |
-| `operationNotSupported` | Platform | iOS, macOS, Android | iOS/macOS: a `register` or `authenticate` call is still in progress; wait for it to finish. Android: WebAuthn `NotSupportedError`. |
+| `platformNotSupported` | Platform | iOS, macOS | The OS is too old or the API does not exist on the platform; for example `registerConditionally` below iOS 18 / macOS 15. The deployment targets (iOS 16, macOS 13) stop the app installing on older OS versions, and extensions above the OS floor (largeBlob, PRF) are silently ignored rather than rejected. |
+| `operationNotSupported` | Platform | iOS, macOS, Android | iOS/macOS: a `register` or `authenticate` call is still in progress; wait for it to finish. Android: WebAuthn `NotSupportedError`. The API exists but rejected this specific request. |
+| `conditionalCreateNotPerformed` | Platform | iOS 18+, macOS 15+, Android | `registerConditionally` ended without showing UI, or was replaced by a later `register`, `authenticate` or `registerConditionally`. Ignore it and retry on the next sign-in. |
 | `systemError` | Platform | iOS, macOS, Android | iOS/macOS: no key window was available to present the passkey sheet (call after the first frame is rendered). Android: WebAuthn `QuotaExceededError`. |
 | `networkError` | Platform | Android | WebAuthn `NetworkError`. Credential Manager may need network access to validate `assetlinks.json`. |
 | `domError` | WebAuthn | Android | Any other WebAuthn DOM error (`ConstraintError`, `EncodingError`, `InvalidStateError` during authentication, `OperationError`, and so on). Read `details` for the original message. |
@@ -69,6 +70,11 @@ try {
 | `wkErrorDomain` | iOS specific | iOS, macOS | An `NSError` outside `ASAuthorizationError` that the plugin does not classify. `details` holds the domain and code. |
 | `unknownError` | Unknown | iOS, macOS, Android | `ASAuthorizationError.unknown`, Android `CreateCredentialUnknownException`, or WebAuthn `UnknownError`. |
 | `unexpectedError` | Unknown | Android | Any exception not covered above. `details` holds the original message. |
+
+## `platformNotSupported` or `operationNotSupported`
+
+- `platformNotSupported`: the OS is too old, or the API does not exist on this platform. Retrying will not help until the OS changes. Check `getClientCapabilities()` first.
+- `operationNotSupported`: the API exists but rejected this specific request, for example a concurrent modal request. The same call may succeed later or with different input.
 
 ## Platform notes
 

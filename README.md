@@ -14,10 +14,10 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 |---|---|
 | **What it does** | Create a passkey (`register`) and sign in with a passkey (`authenticate`) using Face ID, Touch ID, fingerprint or device PIN |
 | **Platforms** | iOS 16+, macOS 13+, Android API 28+ (library minSdk 23); Android build needs JDK 17+ and Flutter 3.44+ |
-| **Not supported** | Flutter web, Windows, Linux, hardware security keys, conditional UI / passkey autofill |
+| **Not supported** | Flutter web, Windows, Linux, conditional get / passkey autofill |
 | **Backend** | Any WebAuthn relying-party server (SimpleWebAuthn, webauthn4j, py_webauthn, go-webauthn, Corbado, Hanko, ...) |
 | **Extensions** | PRF (iOS 18+ / macOS 15+ / Android), largeBlob (iOS 17+ / macOS 14+ / Android), credProps |
-| **Native APIs** | `ASAuthorizationPlatformPublicKeyCredentialProvider` (Darwin), `androidx.credentials.CredentialManager` 1.6.0 (Android) |
+| **Native APIs** | `ASAuthorizationPlatformPublicKeyCredentialProvider` and `ASAuthorizationSecurityKeyPublicKeyCredentialProvider` (Darwin), `androidx.credentials.CredentialManager` 1.6.0 (Android) |
 | **Errors** | One `PasskeyException` with a typed `PasskeyErrorType` enum on every platform |
 | **For AI agents** | [`llms.txt`](./llms.txt), [`llms-full.txt`](./llms-full.txt), [`context7.json`](./context7.json) |
 
@@ -35,6 +35,10 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
   - [Authentication Flow](#2-authentication-flow)
   - [Working with Server JSON](#3-working-with-server-json)
   - [Error Handling](#4-error-handling)
+  - [WebAuthn Extensions](#5-webauthn-extensions-prf--large-blob)
+  - [Check capabilities](#6-check-capabilities)
+  - [Conditional passkey upgrade](#7-conditional-passkey-upgrade)
+  - [Security keys](#8-security-keys)
 - [Advanced Usage](#️-advanced-usage)
 - [How it compares](#how-it-compares)
 - [FAQ](#faq)
@@ -52,6 +56,9 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 - **Cross-Device Sync**: Auto-sync across devices via iCloud Keychain and Google Password Manager.
 - **WebAuthn Compliant**: Full compliance with W3C WebAuthn standards.
 - **Advanced Extensions**: Native support for **PRF** (derive symmetric Key Encryption Keys) and **Large Blob** (store data directly on the passkey).
+- **Client Capabilities**: `getClientCapabilities()` reports which passkey features the device exposes, without showing UI.
+- **Conditional Passkey Upgrade**: `registerConditionally()` offers a passkey right after a password sign-in (iOS 18+ / macOS 15+ / Android).
+- **Security Keys on Apple**: hardware security keys are offered on iOS and macOS through `authenticatorAttachment` and `hints`.
 - **Type-Safe API**: Reliable Flutter-to-native communication generated with Pigeon.
 - **JSON Serialization**: Easy conversion to and from server JSON responses.
 
@@ -59,7 +66,7 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 
 | Platform | Minimum Version | Notes |
 |----------|-----------------|-------|
-| **iOS**     | 16.0+          | Platform passkeys (iCloud Keychain). `excludeCredentials` 17.4+, Large Blob 17.0+, PRF 18.0+. `pubKeyCredParams`, `timeout`, `hints`, `attestationFormats`, `residentKey`, `requireResidentKey` and the `appid` extension have no platform API and are ignored; `clientExtensionResults.credProps` is always null. |
+| **iOS**     | 16.0+          | Platform passkeys (iCloud Keychain). `excludeCredentials` 17.4+, Large Blob 17.0+, PRF 18.0+. `pubKeyCredParams`, `timeout`, `attestationFormats`, `residentKey`, `requireResidentKey` and the `appid` extension have no platform API and are ignored; `clientExtensionResults.credProps` is always null. |
 | **macOS**   | 13.0+          | Same as iOS. `excludeCredentials` 13.5+, Large Blob 14.0+, PRF 15.0+. |
 | **Android** | API 28+ (9.0)  | Credential Manager (`androidx.credentials` 1.6.0). WebAuthn JSON fields are forwarded to the provider as sent; `credProps.rk` is reported as false when the provider omits it. Library minSdk is 23; passkeys require Google Play services on Android 9+. The Android module compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain (example built with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20); apps need JDK 17+ and Flutter 3.44+. |
 
@@ -276,6 +283,57 @@ final response = await FlutterPasskeyService.authenticate(authOptionsRead);
 final blobData = response.clientExtensionResults?.largeBlob?.blob;
 ```
 
+### 6. Check capabilities
+
+`getClientCapabilities()` is best-effort and never shows UI. Each key is `true` when the OS exposes the API, `false` when it definitely does not, and `null` when unknown (the same as a missing key in WebAuthn `getClientCapabilities()`). On Android, keys that depend on the credential provider are `null`.
+
+```dart
+final caps = await FlutterPasskeyService.getClientCapabilities();
+if (caps.prf == true) {
+  // Offer PRF-based features.
+}
+final canUseSecurityKey = caps.securityKey == true;
+```
+
+See [Capabilities and security keys](./doc/guides/capabilities-and-security-keys.md) for the per-platform values.
+
+### 7. Conditional passkey upgrade
+
+Call `registerConditionally()` right after a successful password sign-in to offer a passkey. It uses the platform authenticator only (`hints` and `authenticatorAttachment` are ignored) and needs iOS 18+ / macOS 15+; below that it throws `platformNotSupported`. On Android it uses Credential Manager `isConditional`.
+
+```dart
+try {
+  await FlutterPasskeyService.registerConditionally(options);
+} on PasskeyException catch (e) {
+  if (e.errorType != PasskeyErrorType.conditionalCreateNotPerformed) {
+    rethrow;
+  }
+  // No UI was shown. Ignore and try again on the next sign-in.
+}
+```
+
+If a modal `register` or `authenticate` starts while the call is pending, the pending call completes with `conditionalCreateNotPerformed`. A second `registerConditionally` replaces the first the same way.
+
+### 8. Security keys
+
+Pass `hints` (for example `'security-key'`, `'client-device'`, `'hybrid'`) to `createRegistrationOptions` and `createAuthenticationOptions`, or send them in the server JSON. On iOS and macOS they decide whether a hardware security key is offered:
+
+- No `authenticatorAttachment` and no hints: platform passkeys only.
+- `authenticatorAttachment: 'cross-platform'`: platform passkeys and security keys together (the platform request covers hybrid / QR).
+- `hints: ['security-key']` alone: security key only.
+- No attachment, hints include `security-key` plus others: both.
+- Assertions: a security key is also offered when `allowCredentials` has a `usb`, `nfc` or `ble` transport, or when hints are set.
+- PRF and largeBlob are not applied to security keys on Apple.
+
+```dart
+final options = FlutterPasskeyService.createRegistrationOptions(
+  /* ... */
+  hints: ['security-key'],
+);
+```
+
+On Android, `hints` and `authenticatorAttachment` are forwarded in the request JSON and the credential provider decides.
+
 ## 📚 Tutorials & Articles
 
 To get an in-depth understanding of the transition to passwordless logins and see a complete conceptual walkthrough of this plugin, check out this comprehensive guide:
@@ -316,6 +374,8 @@ Facts below were checked against each package's pub.dev page on 2026-10-03. Veri
 | largeBlob extension | Yes (iOS 17+, macOS 14+, Android) | Not documented on pub.dev as of 2026-10 | n/a |
 | Server JSON helpers | `createRegistrationOptionsFromJson` / `createAuthenticationOptionsFromJson` | Typed request objects | n/a |
 | Platform channel | Pigeon (generated, type-safe) | Federated plugin | Federated plugin |
+| Security keys | Yes on iOS / macOS (see [guide](./doc/guides/capabilities-and-security-keys.md)); Android via the provider | Not documented on pub.dev as of 2026-10 | n/a |
+| Conditional create | Yes (iOS 18+, macOS 15+, Android) | Not documented on pub.dev as of 2026-10 | n/a |
 | License | MIT | BSD-3-Clause | BSD-3-Clause |
 
 Choose **flutter_passkey_service** when you want a small, backend-agnostic mobile and desktop passkey client with PRF and largeBlob. Choose **passkeys** when you also need web or Windows. Use **local_auth** only for gating UI behind a biometric check, since it produces nothing a server can verify.
@@ -349,8 +409,11 @@ Register with `enablePrf: true`, then authenticate with `prfEval: {'first': base
 **Can I store data on the passkey?**
 Yes, up to about 1 KB with the largeBlob extension. Register with `enableLargeBlob: true`, then authenticate with `largeBlobWrite: bytes` or `largeBlobRead: true`. See the [largeBlob guide](./large_blob_article.md).
 
-**Does it support hardware security keys or conditional UI (passkey autofill)?**
-No. Only platform passkeys are requested, and the plugin does not call the autofill / conditional-mediation APIs.
+**Does it support hardware security keys?**
+Yes. On iOS and macOS, set `authenticatorAttachment: 'cross-platform'` or pass `hints` (such as `'security-key'`) and the plugin also requests a security key. With neither, only platform passkeys are offered. On Android the request JSON is forwarded and the provider decides. See [Security keys](#8-security-keys).
+
+**Does it support conditional UI (passkey autofill)?**
+Conditional create, yes: `registerConditionally()` upgrades a password sign-in to a passkey (iOS 18+ / macOS 15+ / Android). Conditional get (autofill in a text field) is not supported yet.
 
 **How is this different from local_auth?**
 `local_auth` shows a biometric prompt and returns a boolean; nothing is sent to a server. `flutter_passkey_service` produces a signed WebAuthn assertion that your server verifies, so it replaces the password rather than guarding the UI.
@@ -362,6 +425,7 @@ No. Only platform passkeys are requested, and the plugin does not call the autof
 
 - [Error reference](./doc/guides/error-reference.md): every `PasskeyErrorType` value, which platform raises it, and what to do.
 - [Server integration](./doc/guides/server-integration.md): JSON shapes, base64url rules, user handle and origin handling.
+- [Capabilities and security keys](./doc/guides/capabilities-and-security-keys.md): `getClientCapabilities()` per platform, the conditional upgrade flow, security-key and `hints` rules.
 - [Troubleshooting](./doc/guides/troubleshooting.md): domain association, "no credentials", emulators, macOS entitlements.
 - [Deriving a Key Encryption Key with PRF](./kek_feature_article.md) and [storing data with largeBlob](./large_blob_article.md).
 - [API reference on pub.dev](https://pub.dev/documentation/flutter_passkey_service/latest/).

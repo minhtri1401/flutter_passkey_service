@@ -10,7 +10,7 @@ OUT=llms-full.txt
   echo
   echo "> Generated on $(date -u +%Y-%m-%d) from README.md, doc/guides/*.md and CHANGELOG.md. Short index: llms.txt. Source: https://github.com/minhtri1401/flutter_passkey_service"
   echo
-  for f in README.md doc/guides/error-reference.md doc/guides/server-integration.md doc/guides/troubleshooting.md CHANGELOG.md; do
+  for f in README.md doc/guides/error-reference.md doc/guides/capabilities-and-security-keys.md doc/guides/server-integration.md doc/guides/troubleshooting.md CHANGELOG.md; do
     echo
     echo "<!-- ===== BEGIN $f ===== -->"
     echo

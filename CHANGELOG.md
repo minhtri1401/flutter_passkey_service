@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### ⚠️ Breaking
 - **Android toolchain:** the plugin's Android module now compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain. It no longer applies `kotlin-android` itself; it relies on AGP 9 built-in Kotlin or on Flutter's Gradle plugin applying it. Apps need JDK 17+ and Flutter 3.44.0 or newer. The example and CI build with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20.
 
+- **Possible break:** `PasskeyErrorType.conditionalCreateNotPerformed` is a new enum case. Exhaustive `switch` statements over `PasskeyErrorType` without a `default` branch will stop compiling. Later changes may add more cases to this list.
+
+### Added
+- `FlutterPasskeyService.getClientCapabilities()` returns a `ClientCapabilities` with 12 best-effort `bool?` keys (`true` supported, `false` not, `null` unknown).
+- `FlutterPasskeyService.registerConditionally(options)` for an opportunistic passkey upgrade after a password sign-in. It can fail without UI with the new `PasskeyErrorType.conditionalCreateNotPerformed`; ignore it and retry on the next sign-in. Needs iOS 18 / macOS 15; uses Credential Manager `isConditional` on Android.
+- `hints` parameter on `createRegistrationOptions` and `createAuthenticationOptions`.
+- Security key support on iOS and macOS, driven by `authenticatorAttachment` and `hints`. PRF and largeBlob are not applied to security keys.
+- New guide `doc/guides/capabilities-and-security-keys.md`.
+
+### Changed
+- On iOS and macOS, `authenticatorAttachment: 'cross-platform'` now offers security keys alongside platform passkeys. Servers that already send `cross-platform` will show the security-key option to Apple users.
+
 ## [0.1.0] - 2026-09-20
 
 ### ⚠️ Breaking
