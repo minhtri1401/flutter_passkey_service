@@ -29,23 +29,27 @@ class MethodChannelFlutterPasskeyService extends FlutterPasskeyServicePlatform {
   @override
   Future<CreatePasskeyResponseData> register(
     RegisterGenerateOptionData options,
-  ) async {
-    try {
-      return await _hostApi.register(options);
-    } catch (e) {
-      if (e is PlatformException && e.details is PasskeyException) {
-        throw e.details as PasskeyException;
-      }
-      rethrow;
-    }
-  }
+  ) => _unwrapPasskeyException(() => _hostApi.register(options));
 
   @override
   Future<GetPasskeyAuthenticationResponseData> authenticate(
     AuthGenerateOptionResponseData request,
-  ) async {
+  ) => _unwrapPasskeyException(() => _hostApi.authenticate(request));
+
+  @override
+  Future<ClientCapabilities> getClientCapabilities() =>
+      _unwrapPasskeyException(() => _hostApi.getClientCapabilities());
+
+  @override
+  Future<CreatePasskeyResponseData> registerConditionally(
+    RegisterGenerateOptionData options,
+  ) => _unwrapPasskeyException(() => _hostApi.registerConditionally(options));
+
+  /// Runs [call] and converts a `PlatformException` whose details carry a
+  /// [PasskeyException] into that exception. Other errors pass through.
+  Future<T> _unwrapPasskeyException<T>(Future<T> Function() call) async {
     try {
-      return await _hostApi.authenticate(request);
+      return await call();
     } catch (e) {
       if (e is PlatformException && e.details is PasskeyException) {
         throw e.details as PasskeyException;

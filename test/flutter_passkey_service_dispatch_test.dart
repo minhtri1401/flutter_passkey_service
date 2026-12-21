@@ -20,6 +20,9 @@ class _FakePlatform extends FlutterPasskeyServicePlatform
   AuthGenerateOptionResponseData? authArg;
   final registerResult = _FakeRegisterResponse();
   final authResult = _FakeAuthResponse();
+  RegisterGenerateOptionData? conditionalArg;
+  final conditionalResult = _FakeRegisterResponse();
+  final capabilities = ClientCapabilities(prf: true, conditionalGet: false);
   Object? error;
 
   @override
@@ -38,6 +41,21 @@ class _FakePlatform extends FlutterPasskeyServicePlatform
     authArg = request;
     if (error != null) throw error!;
     return authResult;
+  }
+
+  @override
+  Future<ClientCapabilities> getClientCapabilities() async {
+    if (error != null) throw error!;
+    return capabilities;
+  }
+
+  @override
+  Future<CreatePasskeyResponseData> registerConditionally(
+    RegisterGenerateOptionData options,
+  ) async {
+    conditionalArg = options;
+    if (error != null) throw error!;
+    return conditionalResult;
   }
 }
 
@@ -100,6 +118,48 @@ void main() {
     fake.error = ex;
     await expectLater(
       FlutterPasskeyService.authenticate(authOptions),
+      throwsA(same(ex)),
+    );
+  });
+
+  test('getClientCapabilities delegates to platform instance', () async {
+    final result = await FlutterPasskeyService.getClientCapabilities();
+    expect(identical(result, fake.capabilities), isTrue);
+    expect(result.prf, true);
+    expect(result.conditionalGet, false);
+    expect(result.securityKey, isNull);
+  });
+
+  test('getClientCapabilities propagates PasskeyException unchanged', () async {
+    final ex = PasskeyException(
+      errorType: PasskeyErrorType.invalidParameters,
+      message: 'm',
+      details: 'd',
+    );
+    fake.error = ex;
+    await expectLater(
+      FlutterPasskeyService.getClientCapabilities(),
+      throwsA(same(ex)),
+    );
+  });
+
+  test('registerConditionally delegates to platform instance', () async {
+    final result = await FlutterPasskeyService.registerConditionally(
+      regOptions,
+    );
+    expect(identical(fake.conditionalArg, regOptions), isTrue);
+    expect(identical(result, fake.conditionalResult), isTrue);
+  });
+
+  test('registerConditionally propagates PasskeyException unchanged', () async {
+    final ex = PasskeyException(
+      errorType: PasskeyErrorType.conditionalCreateNotPerformed,
+      message: 'm',
+      details: 'd',
+    );
+    fake.error = ex;
+    await expectLater(
+      FlutterPasskeyService.registerConditionally(regOptions),
       throwsA(same(ex)),
     );
   });

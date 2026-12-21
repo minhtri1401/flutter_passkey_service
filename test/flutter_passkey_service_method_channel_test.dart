@@ -45,6 +45,14 @@ class _ThrowingHostApi implements PasskeyHostApi {
   ) async => throw error;
 
   @override
+  Future<ClientCapabilities> getClientCapabilities() async => throw error;
+
+  @override
+  Future<CreatePasskeyResponseData> registerConditionally(
+    RegisterGenerateOptionData options,
+  ) async => throw error;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -109,5 +117,46 @@ void hostApiErrorTests() {
       );
       await expectLater(p.authenticate(authOptions), throwsA(same(e)));
     });
+
+    test(
+      'getClientCapabilities unwraps PlatformException(details: PasskeyException)',
+      () async {
+        final p = MethodChannelFlutterPasskeyService(
+          hostApi: _ThrowingHostApi(
+            PlatformException(code: 'x', details: passkeyEx),
+          ),
+        );
+        await expectLater(p.getClientCapabilities(), throwsA(same(passkeyEx)));
+      },
+    );
+
+    test(
+      'registerConditionally unwraps PlatformException(details: PasskeyException)',
+      () async {
+        final p = MethodChannelFlutterPasskeyService(
+          hostApi: _ThrowingHostApi(
+            PlatformException(code: 'x', details: passkeyEx),
+          ),
+        );
+        await expectLater(
+          p.registerConditionally(regOptions),
+          throwsA(same(passkeyEx)),
+        );
+      },
+    );
+
+    test(
+      'registerConditionally rethrows other PlatformException unchanged',
+      () async {
+        final e = PlatformException(code: 'other', details: 'plain');
+        final p = MethodChannelFlutterPasskeyService(
+          hostApi: _ThrowingHostApi(e),
+        );
+        await expectLater(
+          p.registerConditionally(regOptions),
+          throwsA(same(e)),
+        );
+      },
+    );
   });
 }

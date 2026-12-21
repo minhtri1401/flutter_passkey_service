@@ -42,4 +42,20 @@ abstract class FlutterPasskeyServicePlatform extends PlatformInterface {
   ) {
     throw UnimplementedError('authenticate() has not been implemented.');
   }
+
+  /// Reports client-side passkey capabilities (best effort, no UI).
+  Future<ClientCapabilities> getClientCapabilities() {
+    throw UnimplementedError(
+      'getClientCapabilities() has not been implemented.',
+    );
+  }
+
+  /// Opportunistically creates a passkey without UI (conditional create).
+  Future<CreatePasskeyResponseData> registerConditionally(
+    RegisterGenerateOptionData options,
+  ) {
+    throw UnimplementedError(
+      'registerConditionally() has not been implemented.',
+    );
+  }
 }

@@ -74,6 +74,57 @@ void main() {
       expect(options.extensions, isNull);
     });
 
+    test('createRegistrationOptions passes hints into options and toJson', () {
+      final options = FlutterPasskeyService.createRegistrationOptions(
+        challenge: 'test-challenge',
+        rpName: 'Test RP',
+        rpId: 'test.com',
+        userId: 'user-123',
+        username: 'testuser',
+        hints: ['security-key'],
+      );
+
+      expect(options.hints, ['security-key']);
+      expect(options.toJson()['hints'], ['security-key']);
+    });
+
+    test('createRegistrationOptions omits hints when not given', () {
+      final options = FlutterPasskeyService.createRegistrationOptions(
+        challenge: 'test-challenge',
+        rpName: 'Test RP',
+        rpId: 'test.com',
+        userId: 'user-123',
+        username: 'testuser',
+      );
+
+      expect(options.hints, isNull);
+      expect(options.toJson().containsKey('hints'), false);
+    });
+
+    test(
+      'createAuthenticationOptions passes hints into options and toJson',
+      () {
+        final options = FlutterPasskeyService.createAuthenticationOptions(
+          challenge: 'auth-challenge',
+          rpId: 'test.com',
+          hints: ['hybrid'],
+        );
+
+        expect(options.hints, ['hybrid']);
+        expect(options.toJson()['hints'], ['hybrid']);
+      },
+    );
+
+    test('createAuthenticationOptions omits hints when not given', () {
+      final options = FlutterPasskeyService.createAuthenticationOptions(
+        challenge: 'auth-challenge',
+        rpId: 'test.com',
+      );
+
+      expect(options.hints, isNull);
+      expect(options.toJson().containsKey('hints'), false);
+    });
+
     test(
       'createRegistrationOptions with enableLargeBlob creates largeBlob extension',
       () {

@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'flutter_passkey_service_platform_interface.dart';
 import 'pigeons/messages.g.dart';
 
+export 'pigeons/messages.g.dart' show ClientCapabilities;
+
 /// Main API class for Flutter Passkey Service
 class FlutterPasskeyService {
   /// Registers a new passkey for the user
@@ -29,7 +31,41 @@ class FlutterPasskeyService {
     return FlutterPasskeyServicePlatform.instance.authenticate(request);
   }
 
+  /// Reports which passkey features this device can use, without showing UI.
+  ///
+  /// Best-effort and client-side, like WebAuthn `getClientCapabilities()`.
+  /// Each key is `true` when the OS exposes the API, `false` when it
+  /// definitely does not, and `null` when the answer is unknown. Android
+  /// reports `null` for keys that depend on the credential provider.
+  static Future<ClientCapabilities> getClientCapabilities() async {
+    return FlutterPasskeyServicePlatform.instance.getClientCapabilities();
+  }
+
+  /// Opportunistically upgrades the signed-in user to a passkey, without UI.
+  ///
+  /// Intended to be called right after a password sign-in succeeds. It may
+  /// fail without UI with `PasskeyErrorType.conditionalCreateNotPerformed`;
+  /// callers should ignore that and retry on the next sign-in.
+  ///
+  /// Only the platform authenticator is used, so `hints` and
+  /// `authenticatorAttachment` in [options] are ignored.
+  ///
+  /// If a modal [register] or [authenticate] starts while this call is
+  /// pending, this call completes with `conditionalCreateNotPerformed`.
+  ///
+  /// Throws [PasskeyException] if the request fails.
+  static Future<CreatePasskeyResponseData> registerConditionally(
+    RegisterGenerateOptionData options,
+  ) async {
+    return FlutterPasskeyServicePlatform.instance.registerConditionally(
+      options,
+    );
+  }
+
   /// Helper method to create registration options
+  ///
+  /// [hints] are WebAuthn hints such as `'security-key'`, `'client-device'`
+  /// and `'hybrid'`. Omitted when null.
   ///
   /// [userId] must be the base64url encoding of the user handle bytes (WebAuthn `user.id`); it is decoded to bytes on every platform.
   /// Recommended KEK Derivation Flow:
@@ -54,6 +90,7 @@ class FlutterPasskeyService {
     String residentKey = 'preferred',
     bool requireResidentKey = false,
     String userVerification = 'required',
+    List<String>? hints,
   }) {
     return RegisterGenerateOptionData(
       challenge: challenge,
@@ -89,10 +126,14 @@ class FlutterPasskeyService {
             ? LargeBlobExtensionRegistrationInput(support: 'preferred')
             : null,
       ),
+      hints: hints,
     );
   }
 
   /// Helper method to create authentication options
+  ///
+  /// [hints] are WebAuthn hints such as `'security-key'`, `'client-device'`
+  /// and `'hybrid'`. Omitted when null.
   static AuthGenerateOptionResponseData createAuthenticationOptions({
     required String challenge,
     required String rpId,
@@ -104,6 +145,7 @@ class FlutterPasskeyService {
     bool? largeBlobRead,
     Uint8List? largeBlobWrite,
     bool? preferImmediatelyAvailableCredentials,
+    List<String>? hints,
   }) {
     // Convert allowedCredentialIds to allowCredentials if provided
     final credentials =
@@ -148,6 +190,7 @@ class FlutterPasskeyService {
           : null,
       preferImmediatelyAvailableCredentials:
           preferImmediatelyAvailableCredentials,
+      hints: hints,
     );
   }
 
