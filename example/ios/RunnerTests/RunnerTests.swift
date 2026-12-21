@@ -177,4 +177,50 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(residentKeyPreference(from: nil))
   }
 
+  // MARK: CredentialSignaler
+
+  private func osv(_ a: Int, _ b: Int, _ c: Int) -> OperatingSystemVersion {
+    OperatingSystemVersion(majorVersion: a, minorVersion: b, patchVersion: c)
+  }
+
+  func testSignalBackendSelection() {
+    XCTAssertEqual(CredentialSignaler.backend(for: osv(16, 0, 0)), .unsupported)
+    XCTAssertEqual(CredentialSignaler.backend(for: osv(18, 3, 0)), .unsupported)
+    XCTAssertEqual(CredentialSignaler.backend(for: osv(25, 9, 0)), .unsupported)
+    XCTAssertEqual(CredentialSignaler.backend(for: osv(26, 0, 0)), .updater)
+    XCTAssertEqual(CredentialSignaler.backend(for: osv(26, 1, 5)), .updater)
+    XCTAssertEqual(CredentialSignaler.backend(for: osv(26, 2, 0)), .dataManager)
+    XCTAssertEqual(CredentialSignaler.backend(for: osv(27, 0, 0)), .dataManager)
+  }
+
+  func testSignalDecodeIdValid() throws {
+    XCTAssertEqual(try CredentialSignaler.decodeId("AQID", field: "credentialId"), Data([1, 2, 3]))
+  }
+
+  func testSignalDecodeIdEmptyIsInvalidFormat() {
+    XCTAssertThrowsError(try CredentialSignaler.decodeId("", field: "userId")) { error in
+      guard let e = error as? SignalArgumentError else { return XCTFail("wrong error \(error)") }
+      XCTAssertEqual(e.exception.errorType, .invalidFormat)
+      XCTAssertEqual(e.exception.details, "userId")
+    }
+  }
+
+  func testSignalDecodeIdBadBase64IsInvalidFormat() {
+    XCTAssertThrowsError(try CredentialSignaler.decodeId("not base64!", field: "credentialId")) { error in
+      guard let e = error as? SignalArgumentError else { return XCTFail("wrong error \(error)") }
+      XCTAssertEqual(e.exception.errorType, .invalidFormat)
+      XCTAssertEqual(e.exception.details, "credentialId")
+    }
+  }
+
+  func testSignalDecodeIdListNamesBadIndex() throws {
+    XCTAssertEqual(try CredentialSignaler.decodeIds(["AQID", "BAUG"], field: "allAcceptedCredentialIds"),
+                   [Data([1, 2, 3]), Data([4, 5, 6])])
+    XCTAssertThrowsError(try CredentialSignaler.decodeIds(["AQID", "@@"], field: "allAcceptedCredentialIds")) { error in
+      guard let e = error as? SignalArgumentError else { return XCTFail("wrong error \(error)") }
+      XCTAssertEqual(e.exception.errorType, .invalidFormat)
+      XCTAssertEqual(e.exception.details, "allAcceptedCredentialIds[1]")
+    }
+  }
+
 }

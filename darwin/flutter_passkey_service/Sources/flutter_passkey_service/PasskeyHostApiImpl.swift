@@ -98,23 +98,15 @@ class PasskeyHostApiImpl: NSObject, PasskeyHostApi {
     }
 
     func signalUnknownCredential(rpId: String, credentialId: String, completion: @escaping (Result<Void, Error>) -> Void) {
-        completion(.failure(signalNotImplementedError("signalUnknownCredential")))
+        CredentialSignaler.signalUnknownCredential(rpId: rpId, credentialId: credentialId, completion: completion)
     }
 
     func signalAllAcceptedCredentials(rpId: String, userId: String, allAcceptedCredentialIds: [String], completion: @escaping (Result<Void, Error>) -> Void) {
-        completion(.failure(signalNotImplementedError("signalAllAcceptedCredentials")))
+        CredentialSignaler.signalAllAcceptedCredentials(rpId: rpId, userId: userId, allAcceptedCredentialIds: allAcceptedCredentialIds, completion: completion)
     }
 
     func signalCurrentUserDetails(rpId: String, userId: String, name: String, displayName: String, completion: @escaping (Result<Void, Error>) -> Void) {
-        completion(.failure(signalNotImplementedError("signalCurrentUserDetails")))
-    }
-
-    private func signalNotImplementedError(_ method: String) -> PigeonError {
-        pigeonError(PasskeyException(
-            errorType: .platformNotSupported,
-            message: "\(method) is not implemented yet",
-            details: "\(method) is not implemented on Darwin"
-        ))
+        CredentialSignaler.signalCurrentUserDetails(rpId: rpId, userId: userId, name: name, displayName: displayName, completion: completion)
     }
 
     private func notSupportedError() -> PigeonError {
