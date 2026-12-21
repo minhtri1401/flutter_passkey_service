@@ -33,3 +33,6 @@ migrate_working_dir/
 build/
 .dart_tool/
 .fvm/
+
+# Planning artifacts
+.scratch/
