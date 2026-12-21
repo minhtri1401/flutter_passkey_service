@@ -448,6 +448,11 @@ void main() {
           PasskeyErrorType.invalidParameters,
           PasskeyErrorType.invalidParameters,
         ],
+        'EncodingError': [
+          PasskeyErrorType.invalidParameters,
+          PasskeyErrorType.invalidParameters,
+          PasskeyErrorType.invalidParameters,
+        ],
         'WeirdError': [
           PasskeyErrorType.webauthnError,
           PasskeyErrorType.webauthnError,

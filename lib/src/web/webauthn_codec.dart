@@ -379,6 +379,7 @@ final class WebAuthnCodec {
       case 'NotSupportedError':
         type = PasskeyErrorType.operationNotSupported;
       case 'TypeError':
+      case 'EncodingError':
         type = PasskeyErrorType.invalidParameters;
       default:
         type = PasskeyErrorType.webauthnError;

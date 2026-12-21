@@ -343,3 +343,89 @@ Future<T> _finish<T>(
     throw toPasskeyException(e, op);
   }
 }
+
+bool? _bool(JSAny? v) => v.isDefinedAndNotNull && v.isA<JSBoolean>()
+    ? (v as JSBoolean).toDart
+    : null;
+
+Future<bool?> _boolPromise(JSObject pkc, String name) async {
+  if (!_hasFunction(pkc, name)) return null;
+  try {
+    final r = await pkc.callMethod<JSPromise<JSAny?>>(name.toJS).toDart;
+    return _bool(r);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Reads the browser's WebAuthn client capabilities. Never shows UI and never
+/// throws.
+///
+/// `null` means unknown, `false` definitely unsupported, `true` supported.
+/// Password keys are always `false` (no password support on web).
+Future<ClientCapabilities> readClientCapabilities() async {
+  final pkc = _publicKeyCredentialCtor();
+  if (pkc == null) {
+    return ClientCapabilities(
+      passkeyPlatformAuthenticator: false,
+      securityKey: false,
+      hybridTransport: false,
+      conditionalCreate: false,
+      conditionalGet: false,
+      prf: false,
+      largeBlob: false,
+      signalUnknownCredential: false,
+      signalAllAcceptedCredentials: false,
+      signalCurrentUserDetails: false,
+      passwordSignIn: false,
+      passwordSave: false,
+    );
+  }
+  if (_hasFunction(pkc, 'getClientCapabilities')) {
+    try {
+      final raw = await pkc
+          .callMethod<JSPromise<JSAny?>>('getClientCapabilities'.toJS)
+          .toDart;
+      if (raw.isDefinedAndNotNull && raw.isA<JSObject>()) {
+        final c = raw as JSObject;
+        bool? k(String key) => _bool(c[key]);
+        return ClientCapabilities(
+          passkeyPlatformAuthenticator: k('passkeyPlatformAuthenticator'),
+          securityKey: null,
+          hybridTransport: k('hybridTransport'),
+          conditionalCreate: k('conditionalCreate'),
+          conditionalGet: k('conditionalGet'),
+          prf: k('extension:prf'),
+          largeBlob: k('extension:largeBlob'),
+          signalUnknownCredential: k('signalUnknownCredential'),
+          signalAllAcceptedCredentials: k('signalAllAcceptedCredentials'),
+          signalCurrentUserDetails: k('signalCurrentUserDetails'),
+          passwordSignIn: false,
+          passwordSave: false,
+        );
+      }
+    } catch (_) {
+      // Fall through to the legacy probes.
+    }
+  }
+  bool has(String name) {
+    try {
+      return pkc.has(name);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  return ClientCapabilities(
+    passkeyPlatformAuthenticator: await _boolPromise(
+      pkc,
+      'isUserVerifyingPlatformAuthenticatorAvailable',
+    ),
+    conditionalGet: await _boolPromise(pkc, 'isConditionalMediationAvailable'),
+    signalUnknownCredential: has('signalUnknownCredential'),
+    signalAllAcceptedCredentials: has('signalAllAcceptedCredentials'),
+    signalCurrentUserDetails: has('signalCurrentUserDetails'),
+    passwordSignIn: false,
+    passwordSave: false,
+  );
+}
