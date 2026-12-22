@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'flutter_passkey_service_platform_interface.dart';
 import 'pigeons/messages.g.dart';
+import 'src/sign_in_result.dart';
 
 export 'pigeons/messages.g.dart' show ClientCapabilities;
+export 'src/sign_in_result.dart' hide signInResultFromResponse;
 
 /// Main API class for Flutter Passkey Service
 class FlutterPasskeyService {
@@ -29,6 +31,79 @@ class FlutterPasskeyService {
     AuthGenerateOptionResponseData request,
   ) async {
     return FlutterPasskeyServicePlatform.instance.authenticate(request);
+  }
+
+  /// Shows one sheet offering saved passwords and passkeys, and returns the
+  /// one the user picks.
+  ///
+  /// [passkey] - Authentication options for a passkey. Omit to skip passkeys.
+  /// [password] - Whether saved passwords are offered. Defaults to true.
+  ///
+  /// [authenticate] stays passkey-only. On web, signIn is passkey-only and
+  /// [password] is ignored.
+  ///
+  /// Modal: a pending [registerConditionally] call completes with
+  /// `conditionalCreateNotPerformed`.
+  ///
+  /// Throws [PasskeyException] with `invalidParameters` when [passkey] is
+  /// null and [password] is false. Throws [PasskeyException] if sign-in fails.
+  static Future<SignInResult> signIn({
+    AuthGenerateOptionResponseData? passkey,
+    bool password = true,
+  }) async {
+    if (passkey == null && !password) {
+      throw PasskeyException(
+        errorType: PasskeyErrorType.invalidParameters,
+        message: 'passkey or password must be requested',
+        details: 'passkey,password',
+      );
+    }
+    final response = await FlutterPasskeyServicePlatform.instance.signIn(
+      passkey: passkey,
+      password: password,
+    );
+    return signInResultFromResponse(response);
+  }
+
+  /// Offers to save a password to the platform password manager.
+  ///
+  /// [domain] is required by Apple: it becomes the host of the
+  /// ASAutoFillURLScope. Android ignores it.
+  ///
+  /// Modal: a pending [registerConditionally] call completes with
+  /// `conditionalCreateNotPerformed`.
+  ///
+  /// Throws [PasskeyException] with `invalidParameters` when [username],
+  /// [password] or [domain] is empty. Throws `platformNotSupported` on iOS
+  /// below 26.2, on macOS and on web.
+  static Future<void> savePassword({
+    required String username,
+    required String password,
+    required String domain,
+    String? title,
+  }) async {
+    final fields = {
+      'username': username,
+      'password': password,
+      'domain': domain,
+    };
+    for (final field in fields.entries) {
+      if (field.value.isEmpty) {
+        throw PasskeyException(
+          errorType: PasskeyErrorType.invalidParameters,
+          message: '${field.key} must not be empty',
+          details: field.key,
+        );
+      }
+    }
+    return FlutterPasskeyServicePlatform.instance.savePassword(
+      SavePasswordRequest(
+        username: username,
+        password: password,
+        domain: domain,
+        title: title,
+      ),
+    );
   }
 
   /// Reports which passkey features this device can use, without showing UI.

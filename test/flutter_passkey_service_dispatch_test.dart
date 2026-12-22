@@ -58,6 +58,33 @@ class _FakePlatform extends FlutterPasskeyServicePlatform
     return conditionalResult;
   }
 
+  AuthGenerateOptionResponseData? signInPasskeyArg;
+  bool? signInPasswordArg;
+  int signInCalls = 0;
+  SignInResponse? signInResponse;
+
+  @override
+  Future<SignInResponse> signIn({
+    AuthGenerateOptionResponseData? passkey,
+    required bool password,
+  }) async {
+    signInCalls++;
+    signInPasskeyArg = passkey;
+    signInPasswordArg = password;
+    if (error != null) throw error!;
+    return signInResponse!;
+  }
+
+  SavePasswordRequest? savedRequest;
+  int saveCalls = 0;
+
+  @override
+  Future<void> savePassword(SavePasswordRequest request) async {
+    saveCalls++;
+    savedRequest = request;
+    if (error != null) throw error!;
+  }
+
   int signalCalls = 0;
   String? unknownRpId;
   String? unknownCredentialId;
@@ -244,6 +271,151 @@ void main() {
     expect(fake.detailsName, 'user@example.com');
     expect(fake.detailsDisplayName, 'User');
     expect(fake.signalCalls, 3);
+  });
+
+  test(
+    'signIn forwards passkey and password flags and maps a password result',
+    () async {
+      fake.signInResponse = SignInResponse(
+        password: PasswordCredentialData(
+          username: 'alice',
+          password: 'hunter2',
+        ),
+      );
+      final result = await FlutterPasskeyService.signIn(passkey: authOptions);
+      expect(identical(fake.signInPasskeyArg, authOptions), isTrue);
+      expect(fake.signInPasswordArg, isTrue);
+      expect(result, isA<PasswordSignInResult>());
+      final password = result as PasswordSignInResult;
+      expect(password.username, 'alice');
+      expect(password.password, 'hunter2');
+    },
+  );
+
+  test('signIn maps a passkey result to the same credential object', () async {
+    fake.signInResponse = SignInResponse(passkey: fake.authResult);
+    final result = await FlutterPasskeyService.signIn(
+      passkey: authOptions,
+      password: false,
+    );
+    expect(fake.signInPasswordArg, isFalse);
+    expect(result, isA<PasskeySignInResult>());
+    expect(
+      identical((result as PasskeySignInResult).credential, fake.authResult),
+      isTrue,
+    );
+  });
+
+  test('signIn with no arguments asks for passwords only', () async {
+    fake.signInResponse = SignInResponse(
+      password: PasswordCredentialData(username: 'alice', password: 'hunter2'),
+    );
+    await FlutterPasskeyService.signIn();
+    expect(fake.signInPasskeyArg, isNull);
+    expect(fake.signInPasswordArg, isTrue);
+  });
+
+  test('signIn rejects passkey null with password false', () async {
+    await expectLater(
+      FlutterPasskeyService.signIn(passkey: null, password: false),
+      throwsA(
+        _passkeyError(PasskeyErrorType.invalidParameters, 'passkey,password'),
+      ),
+    );
+    expect(fake.signInCalls, 0);
+  });
+
+  test('signIn propagates PasskeyException unchanged', () async {
+    final ex = PasskeyException(
+      errorType: PasskeyErrorType.platformNotSupported,
+      message: 'm',
+      details: 'd',
+    );
+    fake.error = ex;
+    await expectLater(
+      FlutterPasskeyService.signIn(passkey: authOptions),
+      throwsA(same(ex)),
+    );
+  });
+
+  test(
+    'savePassword forwards a SavePasswordRequest with all four fields',
+    () async {
+      await FlutterPasskeyService.savePassword(
+        username: 'alice',
+        password: 'hunter2',
+        domain: 'example.com',
+        title: 'Example',
+      );
+      final request = fake.savedRequest!;
+      expect(request.username, 'alice');
+      expect(request.password, 'hunter2');
+      expect(request.domain, 'example.com');
+      expect(request.title, 'Example');
+      expect(fake.saveCalls, 1);
+    },
+  );
+
+  test(
+    'savePassword rejects an empty username without calling platform',
+    () async {
+      await expectLater(
+        FlutterPasskeyService.savePassword(
+          username: '',
+          password: 'hunter2',
+          domain: 'example.com',
+        ),
+        throwsA(_passkeyError(PasskeyErrorType.invalidParameters, 'username')),
+      );
+      expect(fake.saveCalls, 0);
+    },
+  );
+
+  test(
+    'savePassword rejects an empty password without calling platform',
+    () async {
+      await expectLater(
+        FlutterPasskeyService.savePassword(
+          username: 'alice',
+          password: '',
+          domain: 'example.com',
+        ),
+        throwsA(_passkeyError(PasskeyErrorType.invalidParameters, 'password')),
+      );
+      expect(fake.saveCalls, 0);
+    },
+  );
+
+  test(
+    'savePassword rejects an empty domain without calling platform',
+    () async {
+      await expectLater(
+        FlutterPasskeyService.savePassword(
+          username: 'alice',
+          password: 'hunter2',
+          domain: '',
+        ),
+        throwsA(_passkeyError(PasskeyErrorType.invalidParameters, 'domain')),
+      );
+      expect(fake.saveCalls, 0);
+    },
+  );
+
+  test('savePassword propagates PasskeyException unchanged', () async {
+    final ex = PasskeyException(
+      errorType: PasskeyErrorType.platformNotSupported,
+      message: 'm',
+      details: 'd',
+    );
+    fake.error = ex;
+    await expectLater(
+      FlutterPasskeyService.savePassword(
+        username: 'alice',
+        password: 'hunter2',
+        domain: 'example.com',
+      ),
+      throwsA(same(ex)),
+    );
   });
 
   test('signalUnknownCredential rejects non-base64url credentialId', () async {
