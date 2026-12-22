@@ -12,7 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Xcode 26.2+ for iOS/macOS builds:** the plugin references `ASCredentialDataManager` (Signal API), so building for iOS or macOS requires Xcode 26.2 or newer. Deployment targets are unchanged (iOS 16, macOS 13).
 
-- **Android toolchain:** the plugin's Android module now compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain. It no longer applies `kotlin-android` itself; it relies on AGP 9 built-in Kotlin or on Flutter's Gradle plugin applying it. Apps need JDK 17+ and Flutter 3.44.0 or newer. The example app builds with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20.
+- **Minimum Flutter and Dart versions:** every platform now needs Flutter 3.44.0 or newer and Dart 3.12 or newer (0.1.0 needed Flutter 3.24.0 and Dart 3.8.1).
+
+- **Android toolchain:** the plugin's Android module now compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain. It no longer applies `kotlin-android` itself; it relies on AGP 9 built-in Kotlin or on Flutter's Gradle plugin applying it. Apps need JDK 17+. The example app builds with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20.
 
 - **Possible break:** `PasskeyErrorType.conditionalCreateNotPerformed` is a new enum case. Exhaustive `switch` statements over `PasskeyErrorType` without a `default` branch will stop compiling.
 

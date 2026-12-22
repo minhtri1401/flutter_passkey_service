@@ -21,7 +21,7 @@ Credential Manager could not validate Digital Asset Links.
 2. The entry uses `"relation": ["delegate_permission/common.get_login_creds"]` (and `common.handle_all_urls` if you also use app links), the exact `package_name`, and the SHA-256 fingerprint of the certificate that signed the installed build. Debug builds use the debug keystore, so list both fingerprints during development.
 3. `rpId` equals the host that serves `assetlinks.json`.
 4. Google Play services is present and up to date; passkeys on Android use the Play services credential provider. Emulators need a Google Play image and a signed-in Google account.
-5. The call is made while an Activity is in the foreground. The plugin implements `ActivityAware`; calling before the first frame or from a background isolate fails with `notAllowed`.
+5. The call is made while an Activity is in the foreground. The plugin implements `ActivityAware`; with no Activity available, `register`, `authenticate`, `signIn` and `savePassword` fail with `unexpectedError` (`details` says `No active activity found`), and `registerConditionally` fails with `conditionalCreateNotPerformed`.
 
 ## `noCredentialsAvailable` right after a successful registration
 
@@ -42,7 +42,7 @@ Since 0.1.0 iOS and macOS decode `user.id` as base64url bytes. Encode the user h
 ## Web: passkeys do not work in the browser
 
 - **Insecure context.** WebAuthn is hidden on pages that are not https or `localhost`. `register` and `authenticate` fail, and `getClientCapabilities()` reports the WebAuthn keys as `false`. Serve the app over https, or use `flutter run -d chrome --web-hostname localhost --web-port 8080`.
-- **`securityViolation`.** The browser raised `SecurityError`: `rpId` is not the page's host or a parent domain of it, but not a public suffix (not `com` or `co.uk`). Use `localhost` when testing locally.
+- **`securityViolation`.** The browser raised `SecurityError` because `rpId` is not allowed for this page: it must be the page's host or a parent domain of it, and must not be a public suffix (such as `com` or `co.uk`). Use `localhost` when testing locally.
 - **`userCancelled` although the user did nothing.** Browsers raise `NotAllowedError` when the user dismisses the dialog, the request times out, no matching passkey exists, or the page lacks focus or user activation. Call the plugin directly from a button tap and keep the tab focused.
 - **Safari requires a user gesture.** Call `register` and `authenticate` straight from the tap handler; do not await network calls first. Fetch the options before showing the button.
 - **`platformNotSupported` from `registerConditionally`.** The browser does not report `conditionalCreate`. Check `getClientCapabilities()` first.

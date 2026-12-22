@@ -120,7 +120,7 @@ Fields on `GetPasskeyAuthenticationResponseData` to send back:
 ## Defaults the plugin does and does not add
 
 - `createRegistrationOptions` and `createAuthenticationOptions` (the named-parameter builders) fill in ES256 and RS256 `pubKeyCredParams`, a 60 000 ms timeout, `attestation: 'none'`, `residentKey: 'preferred'`, `userVerification: 'required'`, `authenticatorAttachment: 'platform'` and `credProps: true`.
-- `createRegistrationOptionsFromJson` and `createAuthenticationOptionsFromJson` add nothing. Fields the server omits stay null.
+- `createRegistrationOptionsFromJson` fills in ES256 and RS256 `pubKeyCredParams`, `attestation: 'none'` and `credProps: true` when the server omits them. `timeout`, `userVerification`, `authenticatorSelection` (and its members) and credential `transports` stay null, in this helper and in `createAuthenticationOptionsFromJson`.
 - `allowedCredentialIds` on `createAuthenticationOptions` is a shortcut that expands each ID to a `public-key` descriptor without `transports`, so the platform may try any authenticator. To narrow the choice, pass `allowCredentials` with `transports`. On iOS and macOS a security key is offered only when `hints` are set or a descriptor lists `usb`, `nfc` or `ble`.
 
 ## Fields with no platform API

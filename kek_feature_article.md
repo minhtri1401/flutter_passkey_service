@@ -39,7 +39,7 @@ Future<void> registerPasskeyWithPrf() async {
     challenge: 'your-server-generated-challenge',
     rpName: 'My Secure App',
     rpId: 'example.com', // Must match verified domain
-    userId: 'user-123',
+    userId: 'dXNlci0xMjM', // base64url of the user handle bytes
     username: 'user@example.com',
     enablePrf: true, // <-- 1. Enable PRF here
   );

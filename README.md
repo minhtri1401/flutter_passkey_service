@@ -13,7 +13,7 @@ Last updated: 2026-12-22 · Current version: 0.2.0 · License: MIT
 | | |
 |---|---|
 | **What it does** | Create a passkey (`register`) and sign in with a passkey (`authenticate`) using Face ID, Touch ID, fingerprint or device PIN. Also signs in with a saved password or passkey from one sheet (`signIn`) and offers to save a password (`savePassword`) |
-| **Platforms** | iOS 16+, macOS 13+, Android API 28+ (library minSdk 23), web (secure context, browser with WebAuthn); Android build needs JDK 17+ and Flutter 3.44+ |
+| **Platforms** | iOS 16+, macOS 13+, Android API 28+ (library minSdk 23), web (secure context, browser with WebAuthn); Flutter 3.44+ and Dart 3.12+; Android build needs JDK 17+ |
 | **Not supported** | Windows, Linux, conditional get / passkey autofill (not in 0.2.0) |
 | **Backend** | Any WebAuthn relying-party server (SimpleWebAuthn, webauthn4j, py_webauthn, go-webauthn, Corbado, Hanko, ...) |
 | **Extensions** | PRF (iOS 18+ / macOS 15+ / Android), largeBlob (iOS 17+ / macOS 14+; on Android it depends on the credential provider), credProps |
@@ -91,6 +91,8 @@ Version 0.2.0, 2026-12-22. Devices were tested by hand with the example app; Chr
 - **Chrome 159, virtual authenticator only:** register, sign-in, PRF, largeBlob and signals.
 
 Not tested: Safari, physical security keys, iOS 17/18 devices (an iOS 18.3 simulator ran the automated tests), successful conditional create on macOS or Chrome, the macOS `savePassword` error, password `signIn` on macOS.
+
+Not recorded: the outcome of `registerConditionally` on the iPhone, and dismissing the Android sheet.
 
 ## 🚀 Installation
 
@@ -307,6 +309,10 @@ The Large Blob extension lets you store up to 1KB of arbitrary data with the pas
 On Android, largeBlob depends on the credential provider. In our test on a Pixel 8 (Android 16) with Google Password Manager it returned nothing. Check `clientExtensionResults.largeBlob.supported` after registration and keep a fallback.
 
 ```dart
+import 'dart:typed_data';
+
+import 'package:flutter_passkey_service/flutter_passkey_service.dart';
+
 // 1. Enable Large Blob Support during Registration
 final regOptions = FlutterPasskeyService.createRegistrationOptions(
   /* ... */
@@ -362,23 +368,32 @@ If a modal `register` or `authenticate` starts while the call is pending, the pe
 
 ### 8. Security keys
 
-Pass `hints` (for example `'security-key'`, `'client-device'`, `'hybrid'`) to `createRegistrationOptions` and `createAuthenticationOptions`, or send them in the server JSON. On iOS and macOS they decide whether a hardware security key is offered:
+Pass `hints` (for example `'security-key'`, `'client-device'`, `'hybrid'`) to `createRegistrationOptions` and `createAuthenticationOptions`, or send them in the server JSON. On iOS and macOS they help decide whether a hardware security key is offered.
 
-- No `authenticatorAttachment` and no hints: platform passkeys only.
-- `authenticatorAttachment: 'cross-platform'`: platform passkeys and security keys together (the platform request covers hybrid / QR).
+`createRegistrationOptions` defaults `authenticatorAttachment` to `'platform'`, so pass `'cross-platform'` to register a security key. For registration:
+
+- `hints: ['security-key']` alone: security key only, whatever the attachment.
+- Otherwise, `'platform'` (the builder default): platform passkeys only, even if the hints include `security-key` among others.
+- Otherwise, `'cross-platform'`: platform passkeys (including hybrid / QR) and security keys.
+- Otherwise, no attachment (server JSON or the model class only): both if the hints include `security-key`, else platform passkeys only.
+
+For authentication, `authenticatorAttachment` plays no part:
+
 - `hints: ['security-key']` alone: security key only.
-- No attachment, hints include `security-key` plus others: both.
-- Assertions: a security key is also offered when `allowCredentials` has a `usb`, `nfc` or `ble` transport, or when hints are set.
-- PRF and largeBlob are not applied to security keys on Apple.
+- Any other non-empty hints, or an `allowCredentials` entry with a `usb`, `nfc` or `ble` transport: platform passkeys and security keys.
+- Neither: platform passkeys only.
+
+PRF and largeBlob are not applied to security keys on Apple.
 
 ```dart
 final options = FlutterPasskeyService.createRegistrationOptions(
   /* ... */
+  authenticatorAttachment: 'cross-platform',
   hints: ['security-key'],
 );
 ```
 
-On Android, `hints` and `authenticatorAttachment` are forwarded in the request JSON and the credential provider decides. On web they are passed to the browser, which decides which authenticators to offer.
+On Android, `hints` and `authenticatorAttachment` (including the builder's default `'platform'`) are forwarded in the request JSON and the credential provider decides. On web they are passed to the browser, which decides which authenticators to offer.
 
 ## 📚 Tutorials & Articles
 
@@ -535,7 +550,7 @@ Register with `enablePrf: true`, then authenticate with `prfEval: {'first': base
 Yes, up to about 1 KB with the largeBlob extension. Register with `enableLargeBlob: true`, then authenticate with `largeBlobWrite: bytes` or `largeBlobRead: true`. On Android it depends on the credential provider; see [troubleshooting](./doc/guides/troubleshooting.md#largeblob-results-are-null). See the [largeBlob guide](https://github.com/minhtri1401/flutter_passkey_service/blob/main/large_blob_article.md).
 
 **Does it support hardware security keys?**
-Yes. On iOS and macOS, set `authenticatorAttachment: 'cross-platform'` or pass `hints` (such as `'security-key'`) and the plugin also requests a security key. With neither, only platform passkeys are offered. On Android the request JSON is forwarded and the provider decides; on web the browser decides. See [Security keys](#8-security-keys).
+Yes. On iOS and macOS, register with `authenticatorAttachment: 'cross-platform'` (`createRegistrationOptions` defaults to `'platform'`), or with `hints: ['security-key']` alone for a security key only. To sign in, pass `hints` or a `usb`, `nfc` or `ble` transport. On Android the request JSON is forwarded and the provider decides; on web the browser decides. See [Security keys](#8-security-keys).
 
 **Does it support conditional UI (passkey autofill)?**
 Conditional create, yes: `registerConditionally()` upgrades a password sign-in to a passkey (iOS 18+ / macOS 15+ / Android / browsers that report `conditionalCreate`). Conditional get (passkey autofill in a text field) is not in 0.2.0.

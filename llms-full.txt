@@ -20,7 +20,7 @@ Last updated: 2026-12-22 · Current version: 0.2.0 · License: MIT
 | | |
 |---|---|
 | **What it does** | Create a passkey (`register`) and sign in with a passkey (`authenticate`) using Face ID, Touch ID, fingerprint or device PIN. Also signs in with a saved password or passkey from one sheet (`signIn`) and offers to save a password (`savePassword`) |
-| **Platforms** | iOS 16+, macOS 13+, Android API 28+ (library minSdk 23), web (secure context, browser with WebAuthn); Android build needs JDK 17+ and Flutter 3.44+ |
+| **Platforms** | iOS 16+, macOS 13+, Android API 28+ (library minSdk 23), web (secure context, browser with WebAuthn); Flutter 3.44+ and Dart 3.12+; Android build needs JDK 17+ |
 | **Not supported** | Windows, Linux, conditional get / passkey autofill (not in 0.2.0) |
 | **Backend** | Any WebAuthn relying-party server (SimpleWebAuthn, webauthn4j, py_webauthn, go-webauthn, Corbado, Hanko, ...) |
 | **Extensions** | PRF (iOS 18+ / macOS 15+ / Android), largeBlob (iOS 17+ / macOS 14+; on Android it depends on the credential provider), credProps |
@@ -98,6 +98,8 @@ Version 0.2.0, 2026-12-22. Devices were tested by hand with the example app; Chr
 - **Chrome 159, virtual authenticator only:** register, sign-in, PRF, largeBlob and signals.
 
 Not tested: Safari, physical security keys, iOS 17/18 devices (an iOS 18.3 simulator ran the automated tests), successful conditional create on macOS or Chrome, the macOS `savePassword` error, password `signIn` on macOS.
+
+Not recorded: the outcome of `registerConditionally` on the iPhone, and dismissing the Android sheet.
 
 ## 🚀 Installation
 
@@ -314,6 +316,10 @@ The Large Blob extension lets you store up to 1KB of arbitrary data with the pas
 On Android, largeBlob depends on the credential provider. In our test on a Pixel 8 (Android 16) with Google Password Manager it returned nothing. Check `clientExtensionResults.largeBlob.supported` after registration and keep a fallback.
 
 ```dart
+import 'dart:typed_data';
+
+import 'package:flutter_passkey_service/flutter_passkey_service.dart';
+
 // 1. Enable Large Blob Support during Registration
 final regOptions = FlutterPasskeyService.createRegistrationOptions(
   /* ... */
@@ -369,23 +375,32 @@ If a modal `register` or `authenticate` starts while the call is pending, the pe
 
 ### 8. Security keys
 
-Pass `hints` (for example `'security-key'`, `'client-device'`, `'hybrid'`) to `createRegistrationOptions` and `createAuthenticationOptions`, or send them in the server JSON. On iOS and macOS they decide whether a hardware security key is offered:
+Pass `hints` (for example `'security-key'`, `'client-device'`, `'hybrid'`) to `createRegistrationOptions` and `createAuthenticationOptions`, or send them in the server JSON. On iOS and macOS they help decide whether a hardware security key is offered.
 
-- No `authenticatorAttachment` and no hints: platform passkeys only.
-- `authenticatorAttachment: 'cross-platform'`: platform passkeys and security keys together (the platform request covers hybrid / QR).
+`createRegistrationOptions` defaults `authenticatorAttachment` to `'platform'`, so pass `'cross-platform'` to register a security key. For registration:
+
+- `hints: ['security-key']` alone: security key only, whatever the attachment.
+- Otherwise, `'platform'` (the builder default): platform passkeys only, even if the hints include `security-key` among others.
+- Otherwise, `'cross-platform'`: platform passkeys (including hybrid / QR) and security keys.
+- Otherwise, no attachment (server JSON or the model class only): both if the hints include `security-key`, else platform passkeys only.
+
+For authentication, `authenticatorAttachment` plays no part:
+
 - `hints: ['security-key']` alone: security key only.
-- No attachment, hints include `security-key` plus others: both.
-- Assertions: a security key is also offered when `allowCredentials` has a `usb`, `nfc` or `ble` transport, or when hints are set.
-- PRF and largeBlob are not applied to security keys on Apple.
+- Any other non-empty hints, or an `allowCredentials` entry with a `usb`, `nfc` or `ble` transport: platform passkeys and security keys.
+- Neither: platform passkeys only.
+
+PRF and largeBlob are not applied to security keys on Apple.
 
 ```dart
 final options = FlutterPasskeyService.createRegistrationOptions(
   /* ... */
+  authenticatorAttachment: 'cross-platform',
   hints: ['security-key'],
 );
 ```
 
-On Android, `hints` and `authenticatorAttachment` are forwarded in the request JSON and the credential provider decides. On web they are passed to the browser, which decides which authenticators to offer.
+On Android, `hints` and `authenticatorAttachment` (including the builder's default `'platform'`) are forwarded in the request JSON and the credential provider decides. On web they are passed to the browser, which decides which authenticators to offer.
 
 ## 📚 Tutorials & Articles
 
@@ -542,7 +557,7 @@ Register with `enablePrf: true`, then authenticate with `prfEval: {'first': base
 Yes, up to about 1 KB with the largeBlob extension. Register with `enableLargeBlob: true`, then authenticate with `largeBlobWrite: bytes` or `largeBlobRead: true`. On Android it depends on the credential provider; see [troubleshooting](./doc/guides/troubleshooting.md#largeblob-results-are-null). See the [largeBlob guide](https://github.com/minhtri1401/flutter_passkey_service/blob/main/large_blob_article.md).
 
 **Does it support hardware security keys?**
-Yes. On iOS and macOS, set `authenticatorAttachment: 'cross-platform'` or pass `hints` (such as `'security-key'`) and the plugin also requests a security key. With neither, only platform passkeys are offered. On Android the request JSON is forwarded and the provider decides; on web the browser decides. See [Security keys](#8-security-keys).
+Yes. On iOS and macOS, register with `authenticatorAttachment: 'cross-platform'` (`createRegistrationOptions` defaults to `'platform'`), or with `hints: ['security-key']` alone for a security key only. To sign in, pass `hints` or a `usb`, `nfc` or `ble` transport. On Android the request JSON is forwarded and the provider decides; on web the browser decides. See [Security keys](#8-security-keys).
 
 **Does it support conditional UI (passkey autofill)?**
 Conditional create, yes: `registerConditionally()` upgrades a password sign-in to a passkey (iOS 18+ / macOS 15+ / Android / browsers that report `conditionalCreate`). Conditional get (passkey autofill in a text field) is not in 0.2.0.
@@ -609,6 +624,8 @@ Last updated: 2026-12-22 (plugin version 0.2.0)
 Every failure in `flutter_passkey_service` is thrown as a `PasskeyException` with three fields: `errorType` (a `PasskeyErrorType` enum value), `message` (short, English, plugin-authored) and `details` (the underlying platform error text). Catch it like this:
 
 ```dart
+import 'dart:developer';
+
 import 'package:flutter_passkey_service/flutter_passkey_service.dart';
 import 'package:flutter_passkey_service/pigeons/messages.g.dart';
 
@@ -638,7 +655,7 @@ try {
 | `userCancelled` | iOS, macOS, Android, web | The user dismissed the passkey sheet, pressed cancel, or the Android flow timed out while waiting for the user. On web, `NotAllowedError` also covers a timeout, no matching passkey, and a page without focus or user activation. | Silent return to the previous screen. Not an error to show. `signIn` and `savePassword` raise it when the user dismisses their sheet. |
 | `noCredentialsAvailable` | iOS, macOS, Android | Authentication was requested but no passkey exists for this `rpId` on the device or in the synced keychain. On iOS this is also returned when `preferImmediatelyAvailableCredentials` is true and no local passkey exists. | Offer registration or a fallback sign-in method. `signIn` raises it when the sheet has no saved password or passkey for the domain. |
 | `domainNotAssociated` | iOS, macOS | The app is not associated with `rpId`. Apple could not fetch or validate `/.well-known/apple-app-site-association`, or the Associated Domains capability is missing. | Configuration bug. See the troubleshooting guide. |
-| `excludeCredentialsMatch` | iOS 16+, macOS 13.5+, Android, web | Registration was called with `excludeCredentials` that matches a passkey already on the device. | Tell the user a passkey already exists and switch to authentication. |
+| `excludeCredentialsMatch` | iOS, macOS, Android, web (platform passkeys: iOS 17.4+, macOS 13.5+) | Registration was called with `excludeCredentials` that matches a passkey already on the device. | Tell the user a passkey already exists and switch to authentication. |
 | `userTimeout` | Android | The Credential Manager flow raised a WebAuthn `TimeoutError`. | Allow the user to retry. |
 | `userOptedOut` | Android | The user opted out of passkeys in the provider (`OptOutError`). | Offer another sign-in method. |
 
@@ -655,7 +672,7 @@ try {
 | `userOptedOut` | User interaction | Android | WebAuthn `OptOutError`. |
 | `insufficientPermissions` | Permission | Android | `SecurityException` from Credential Manager. |
 | `securityViolation` | Permission | Android, web | Signal API: an Android security error, or web `SecurityError`. WebAuthn `SecurityError`, typically an `rpId` that does not match `assetlinks.json` (Android) or the page origin (web). |
-| `notAllowed` | Permission | Android | WebAuthn `NotAllowedError`. Common causes: `rpId` mismatch, missing user verification, request made without a foreground Activity. |
+| `notAllowed` | Permission | Android | WebAuthn `NotAllowedError`. Common causes: `rpId` mismatch, missing user verification. |
 | `domainNotAssociated` | Permission | iOS, macOS | See table above. |
 | `noCredentialsAvailable` | Credential | iOS, macOS, Android | See table above. |
 | `credentialNotFound` | Credential | Android | WebAuthn `NotFoundError`. |
@@ -672,11 +689,11 @@ try {
 | `domError` | WebAuthn | Android | Any other WebAuthn DOM error (`ConstraintError`, `EncodingError`, `InvalidStateError` during authentication, `OperationError`, and so on). Read `details` for the original message. |
 | `webauthnError` | WebAuthn | web | Any DOMException on web not listed in the Web table (including other Signal API rejections), and `InvalidStateError` during `authenticate`. Not raised on mobile. |
 | `attestationError` | WebAuthn | reserved | Not raised by 0.2.0. |
-| `excludeCredentialsMatch` | WebAuthn | iOS, macOS, Android, web | Web: `InvalidStateError` during registration. Android `InvalidStateError` during registration; iOS 18+/macOS 15+ `ASAuthorizationError.matchedExcludedCredential`; iOS 16-17 `WKErrorDomain` code 8. |
+| `excludeCredentialsMatch` | WebAuthn | iOS, macOS, Android, web | Web: `InvalidStateError` during registration. Android `InvalidStateError` during registration; iOS 18+/macOS 15+ `ASAuthorizationError.matchedExcludedCredential`; iOS 16-17 `WKErrorDomain` code 8. Platform passkeys send `excludeCredentials` only on iOS 17.4+ / macOS 13.5+. |
 | `unexpectedAuthorizationResponse` | iOS specific | iOS, macOS | The system returned a credential type the plugin did not request. |
 | `wkErrorDomain` | iOS specific | iOS, macOS | An `NSError` outside `ASAuthorizationError` that the plugin does not classify. `details` holds the domain and code. |
 | `unknownError` | Unknown | iOS, macOS, Android | Signal API: an error thrown by the system API (iOS/macOS) or any other Android failure. `ASAuthorizationError.unknown`, Android `CreateCredentialUnknownException`, or WebAuthn `UnknownError`. |
-| `unexpectedError` | Unknown | Android | Any exception not covered above. `details` holds the original message. |
+| `unexpectedError` | Unknown | Android | Any exception not covered above, including a `register`, `authenticate`, `signIn` or `savePassword` call with no Activity available. `details` holds the original message. |
 
 ## `platformNotSupported` or `operationNotSupported`
 
@@ -771,24 +788,48 @@ try {
 
 `hints` is a `List<String>?` on `createRegistrationOptions` and `createAuthenticationOptions`, and is read from server JSON by the `...FromJson` helpers. Values are WebAuthn hints such as `security-key`, `client-device` and `hybrid`.
 
-Apple (iOS and macOS) uses `authenticatorAttachment` and `hints` to decide what to offer.
+Apple (iOS and macOS) uses `authenticatorAttachment` and `hints` to decide which requests to make.
+
+`createRegistrationOptions` defaults `authenticatorAttachment` to `'platform'`. A missing value is only possible with server JSON or the `RegisterGenerateOptionData` model class.
 
 Registration:
 
 | `authenticatorAttachment` | `hints` | Offered |
 |---|---|---|
-| null | none | platform passkeys only |
-| `cross-platform` | any | platform passkeys and security keys (the platform request covers hybrid / QR) |
-| null | `['security-key']` only | security key only |
+| any | `['security-key']` only | security key only |
+| `platform` (builder default) | anything else, including `security-key` plus other hints | platform passkeys only |
+| `cross-platform` | anything else, or none | platform passkeys (including hybrid / QR) and security keys |
 | null | `security-key` plus other hints | platform passkeys and security keys |
+| null | none, or hints without `security-key` | platform passkeys only |
 
-Authentication: a security key is offered as well when `allowCredentials` contains a `usb`, `nfc` or `ble` transport, or when hints are present.
+Authentication (`authenticatorAttachment` plays no part):
+
+| `hints` | `allowCredentials` transports | Offered |
+|---|---|---|
+| `['security-key']` only | any | security key only |
+| any other non-empty list, for example `['client-device']` | any | platform passkeys and security keys |
+| none | at least one of `usb`, `nfc`, `ble` | platform passkeys and security keys |
+| none | none of those | platform passkeys only |
+
+To register a security key, pass the attachment explicitly:
+
+```dart
+final options = FlutterPasskeyService.createRegistrationOptions(
+  challenge: challengeFromServer,
+  rpName: 'Example',
+  rpId: 'example.com',
+  userId: 'dXNlci0xMjM', // base64url of the user handle bytes
+  username: 'user@example.com',
+  authenticatorAttachment: 'cross-platform',
+  hints: ['security-key'],
+);
+```
 
 Other rules:
 
 - PRF and largeBlob are not applied to security keys on Apple.
 - Behaviour change: servers that already send `authenticatorAttachment: 'cross-platform'` now also show the security-key option to Apple users.
-- On Android, `hints` and `authenticatorAttachment` are forwarded in the request JSON and the credential provider decides.
+- On Android, `hints` and `authenticatorAttachment` (including the builder's default `'platform'`) are forwarded in the request JSON and the credential provider decides.
 - On web, both are passed to the browser, which decides what to offer; security keys work as far as the browser allows.
 
 ## Related
@@ -922,7 +963,7 @@ Fields on `GetPasskeyAuthenticationResponseData` to send back:
 ## Defaults the plugin does and does not add
 
 - `createRegistrationOptions` and `createAuthenticationOptions` (the named-parameter builders) fill in ES256 and RS256 `pubKeyCredParams`, a 60 000 ms timeout, `attestation: 'none'`, `residentKey: 'preferred'`, `userVerification: 'required'`, `authenticatorAttachment: 'platform'` and `credProps: true`.
-- `createRegistrationOptionsFromJson` and `createAuthenticationOptionsFromJson` add nothing. Fields the server omits stay null.
+- `createRegistrationOptionsFromJson` fills in ES256 and RS256 `pubKeyCredParams`, `attestation: 'none'` and `credProps: true` when the server omits them. `timeout`, `userVerification`, `authenticatorSelection` (and its members) and credential `transports` stay null, in this helper and in `createAuthenticationOptionsFromJson`.
 - `allowedCredentialIds` on `createAuthenticationOptions` is a shortcut that expands each ID to a `public-key` descriptor without `transports`, so the platform may try any authenticator. To narrow the choice, pass `allowCredentials` with `transports`. On iOS and macOS a security key is offered only when `hints` are set or a descriptor lists `usb`, `nfc` or `ble`.
 
 ## Fields with no platform API
@@ -956,7 +997,7 @@ Credential Manager could not validate Digital Asset Links.
 2. The entry uses `"relation": ["delegate_permission/common.get_login_creds"]` (and `common.handle_all_urls` if you also use app links), the exact `package_name`, and the SHA-256 fingerprint of the certificate that signed the installed build. Debug builds use the debug keystore, so list both fingerprints during development.
 3. `rpId` equals the host that serves `assetlinks.json`.
 4. Google Play services is present and up to date; passkeys on Android use the Play services credential provider. Emulators need a Google Play image and a signed-in Google account.
-5. The call is made while an Activity is in the foreground. The plugin implements `ActivityAware`; calling before the first frame or from a background isolate fails with `notAllowed`.
+5. The call is made while an Activity is in the foreground. The plugin implements `ActivityAware`; with no Activity available, `register`, `authenticate`, `signIn` and `savePassword` fail with `unexpectedError` (`details` says `No active activity found`), and `registerConditionally` fails with `conditionalCreateNotPerformed`.
 
 ## `noCredentialsAvailable` right after a successful registration
 
@@ -977,7 +1018,7 @@ Since 0.1.0 iOS and macOS decode `user.id` as base64url bytes. Encode the user h
 ## Web: passkeys do not work in the browser
 
 - **Insecure context.** WebAuthn is hidden on pages that are not https or `localhost`. `register` and `authenticate` fail, and `getClientCapabilities()` reports the WebAuthn keys as `false`. Serve the app over https, or use `flutter run -d chrome --web-hostname localhost --web-port 8080`.
-- **`securityViolation`.** The browser raised `SecurityError`: `rpId` is not the page's host or a parent domain of it, but not a public suffix (not `com` or `co.uk`). Use `localhost` when testing locally.
+- **`securityViolation`.** The browser raised `SecurityError` because `rpId` is not allowed for this page: it must be the page's host or a parent domain of it, and must not be a public suffix (such as `com` or `co.uk`). Use `localhost` when testing locally.
 - **`userCancelled` although the user did nothing.** Browsers raise `NotAllowedError` when the user dismisses the dialog, the request times out, no matching passkey exists, or the page lacks focus or user activation. Call the plugin directly from a button tap and keep the tab focused.
 - **Safari requires a user gesture.** Call `register` and `authenticate` straight from the tap handler; do not await network calls first. Fetch the options before showing the button.
 - **`platformNotSupported` from `registerConditionally`.** The browser does not report `conditionalCreate`. Check `getClientCapabilities()` first.
@@ -1385,7 +1426,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Xcode 26.2+ for iOS/macOS builds:** the plugin references `ASCredentialDataManager` (Signal API), so building for iOS or macOS requires Xcode 26.2 or newer. Deployment targets are unchanged (iOS 16, macOS 13).
 
-- **Android toolchain:** the plugin's Android module now compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain. It no longer applies `kotlin-android` itself; it relies on AGP 9 built-in Kotlin or on Flutter's Gradle plugin applying it. Apps need JDK 17+ and Flutter 3.44.0 or newer. The example app builds with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20.
+- **Minimum Flutter and Dart versions:** every platform now needs Flutter 3.44.0 or newer and Dart 3.12 or newer (0.1.0 needed Flutter 3.24.0 and Dart 3.8.1).
+
+- **Android toolchain:** the plugin's Android module now compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain. It no longer applies `kotlin-android` itself; it relies on AGP 9 built-in Kotlin or on Flutter's Gradle plugin applying it. Apps need JDK 17+. The example app builds with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20.
 
 - **Possible break:** `PasskeyErrorType.conditionalCreateNotPerformed` is a new enum case. Exhaustive `switch` statements over `PasskeyErrorType` without a `default` branch will stop compiling.
 

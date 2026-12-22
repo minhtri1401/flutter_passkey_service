@@ -5,6 +5,8 @@ Last updated: 2026-12-22 (plugin version 0.2.0)
 Every failure in `flutter_passkey_service` is thrown as a `PasskeyException` with three fields: `errorType` (a `PasskeyErrorType` enum value), `message` (short, English, plugin-authored) and `details` (the underlying platform error text). Catch it like this:
 
 ```dart
+import 'dart:developer';
+
 import 'package:flutter_passkey_service/flutter_passkey_service.dart';
 import 'package:flutter_passkey_service/pigeons/messages.g.dart';
 
@@ -34,7 +36,7 @@ try {
 | `userCancelled` | iOS, macOS, Android, web | The user dismissed the passkey sheet, pressed cancel, or the Android flow timed out while waiting for the user. On web, `NotAllowedError` also covers a timeout, no matching passkey, and a page without focus or user activation. | Silent return to the previous screen. Not an error to show. `signIn` and `savePassword` raise it when the user dismisses their sheet. |
 | `noCredentialsAvailable` | iOS, macOS, Android | Authentication was requested but no passkey exists for this `rpId` on the device or in the synced keychain. On iOS this is also returned when `preferImmediatelyAvailableCredentials` is true and no local passkey exists. | Offer registration or a fallback sign-in method. `signIn` raises it when the sheet has no saved password or passkey for the domain. |
 | `domainNotAssociated` | iOS, macOS | The app is not associated with `rpId`. Apple could not fetch or validate `/.well-known/apple-app-site-association`, or the Associated Domains capability is missing. | Configuration bug. See the troubleshooting guide. |
-| `excludeCredentialsMatch` | iOS 16+, macOS 13.5+, Android, web | Registration was called with `excludeCredentials` that matches a passkey already on the device. | Tell the user a passkey already exists and switch to authentication. |
+| `excludeCredentialsMatch` | iOS, macOS, Android, web (platform passkeys: iOS 17.4+, macOS 13.5+) | Registration was called with `excludeCredentials` that matches a passkey already on the device. | Tell the user a passkey already exists and switch to authentication. |
 | `userTimeout` | Android | The Credential Manager flow raised a WebAuthn `TimeoutError`. | Allow the user to retry. |
 | `userOptedOut` | Android | The user opted out of passkeys in the provider (`OptOutError`). | Offer another sign-in method. |
 
@@ -51,7 +53,7 @@ try {
 | `userOptedOut` | User interaction | Android | WebAuthn `OptOutError`. |
 | `insufficientPermissions` | Permission | Android | `SecurityException` from Credential Manager. |
 | `securityViolation` | Permission | Android, web | Signal API: an Android security error, or web `SecurityError`. WebAuthn `SecurityError`, typically an `rpId` that does not match `assetlinks.json` (Android) or the page origin (web). |
-| `notAllowed` | Permission | Android | WebAuthn `NotAllowedError`. Common causes: `rpId` mismatch, missing user verification, request made without a foreground Activity. |
+| `notAllowed` | Permission | Android | WebAuthn `NotAllowedError`. Common causes: `rpId` mismatch, missing user verification. |
 | `domainNotAssociated` | Permission | iOS, macOS | See table above. |
 | `noCredentialsAvailable` | Credential | iOS, macOS, Android | See table above. |
 | `credentialNotFound` | Credential | Android | WebAuthn `NotFoundError`. |
@@ -68,11 +70,11 @@ try {
 | `domError` | WebAuthn | Android | Any other WebAuthn DOM error (`ConstraintError`, `EncodingError`, `InvalidStateError` during authentication, `OperationError`, and so on). Read `details` for the original message. |
 | `webauthnError` | WebAuthn | web | Any DOMException on web not listed in the Web table (including other Signal API rejections), and `InvalidStateError` during `authenticate`. Not raised on mobile. |
 | `attestationError` | WebAuthn | reserved | Not raised by 0.2.0. |
-| `excludeCredentialsMatch` | WebAuthn | iOS, macOS, Android, web | Web: `InvalidStateError` during registration. Android `InvalidStateError` during registration; iOS 18+/macOS 15+ `ASAuthorizationError.matchedExcludedCredential`; iOS 16-17 `WKErrorDomain` code 8. |
+| `excludeCredentialsMatch` | WebAuthn | iOS, macOS, Android, web | Web: `InvalidStateError` during registration. Android `InvalidStateError` during registration; iOS 18+/macOS 15+ `ASAuthorizationError.matchedExcludedCredential`; iOS 16-17 `WKErrorDomain` code 8. Platform passkeys send `excludeCredentials` only on iOS 17.4+ / macOS 13.5+. |
 | `unexpectedAuthorizationResponse` | iOS specific | iOS, macOS | The system returned a credential type the plugin did not request. |
 | `wkErrorDomain` | iOS specific | iOS, macOS | An `NSError` outside `ASAuthorizationError` that the plugin does not classify. `details` holds the domain and code. |
 | `unknownError` | Unknown | iOS, macOS, Android | Signal API: an error thrown by the system API (iOS/macOS) or any other Android failure. `ASAuthorizationError.unknown`, Android `CreateCredentialUnknownException`, or WebAuthn `UnknownError`. |
-| `unexpectedError` | Unknown | Android | Any exception not covered above. `details` holds the original message. |
+| `unexpectedError` | Unknown | Android | Any exception not covered above, including a `register`, `authenticate`, `signIn` or `savePassword` call with no Activity available. `details` holds the original message. |
 
 ## `platformNotSupported` or `operationNotSupported`
 
