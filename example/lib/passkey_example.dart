@@ -60,9 +60,15 @@ class _PasskeyExampleState extends State<PasskeyExample> {
     }
   }
 
+  // Set with --dart-define=PASSKEY_RP_ID=your.domain
+  static const _nativeRpId = String.fromEnvironment(
+    'PASSKEY_RP_ID',
+    defaultValue: 'example.com',
+  );
+
   /// On web the rpId must match the page host (use `localhost` locally);
   /// on mobile it is the domain your association files are hosted on.
-  String get _rpId => kIsWeb ? Uri.base.host : 'example.com';
+  String get _rpId => kIsWeb ? Uri.base.host : _nativeRpId;
 
   RegisterGenerateOptionData _buildRegistrationOptions() {
     return FlutterPasskeyService.createRegistrationOptions(
@@ -586,7 +592,7 @@ class _PasskeyExampleState extends State<PasskeyExample> {
   Map<String, dynamic> getExampleRegistrationJson() {
     return {
       "challenge": "example-challenge-from-server",
-      "rp": {"name": "My App", "id": "example.com"},
+      "rp": {"name": "My App", "id": _rpId},
       "user": {
         "id": "dXNlci0xMjM",
         "name": "user@example.com",
@@ -612,7 +618,7 @@ class _PasskeyExampleState extends State<PasskeyExample> {
   Map<String, dynamic> getExampleAuthenticationJson() {
     return {
       "challenge": "auth-challenge-from-server",
-      "rpId": "example.com",
+      "rpId": _rpId,
       "allowCredentials": [
         {
           "id": "example-credential-id",
