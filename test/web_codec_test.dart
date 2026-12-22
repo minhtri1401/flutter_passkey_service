@@ -148,6 +148,17 @@ void main() {
       );
     });
 
+    test('authentication credential without transports omits the key', () {
+      final o = fullAuth()
+        ..allowCredentials = [
+          AuthGenerateOptionAllowCredential(id: 'YWw=', type: 'public-key'),
+        ];
+      final json = WebAuthnCodec.requestOptionsToJson(o);
+      expect(json['allowCredentials'], [
+        {'id': 'YWw', 'type': 'public-key'},
+      ]);
+    });
+
     test('authentication largeBlob read:false + write emits write only', () {
       final o = fullAuth(read: false, write: Uint8List.fromList([1, 2, 3, 4]));
       final json = WebAuthnCodec.requestOptionsToJson(o);

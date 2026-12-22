@@ -898,7 +898,7 @@ Fields on `GetPasskeyAuthenticationResponseData` to send back:
 
 - `createRegistrationOptions` and `createAuthenticationOptions` (the named-parameter builders) fill in ES256 and RS256 `pubKeyCredParams`, a 60 000 ms timeout, `attestation: 'none'`, `residentKey: 'preferred'`, `userVerification: 'required'`, `authenticatorAttachment: 'platform'` and `credProps: true`.
 - `createRegistrationOptionsFromJson` and `createAuthenticationOptionsFromJson` add nothing. Fields the server omits stay null.
-- `allowedCredentialIds` on `createAuthenticationOptions` is a shortcut that expands each ID to a `public-key` descriptor with `internal` and `hybrid` transports.
+- `allowedCredentialIds` on `createAuthenticationOptions` is a shortcut that expands each ID to a `public-key` descriptor without `transports`, so the platform may try any authenticator. To narrow the choice, pass `allowCredentials` with `transports`. On iOS and macOS a security key is offered only when `hints` are set or a descriptor lists `usb`, `nfc` or `ble`.
 
 ## Fields with no platform API
 
@@ -1377,6 +1377,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - `appid` is passed through on Android and accepted but ignored on iOS/macOS for non-browser apps (Apple restricts it to web browsers); `clientExtensionResults.appid` is always null there.
+- `createAuthenticationOptions(allowedCredentialIds: ...)` no longer adds `transports: ['internal', 'hybrid']` to each credential, so passkeys on USB/NFC security keys can be used through it. Behaviour change: users on web and Android may now be offered a security key; on iOS and macOS a security key still needs `hints`. To narrow the choice, pass `allowCredentials` with `transports`.
 - On iOS and macOS, `authenticatorAttachment: 'cross-platform'` now offers security keys alongside platform passkeys. Servers that already send `cross-platform` will show the security-key option to Apple users.
 
 ## [0.1.0] - 2026-09-20

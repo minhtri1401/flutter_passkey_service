@@ -378,6 +378,12 @@ class FlutterPasskeyService {
 
   /// Helper method to create authentication options
   ///
+  /// [allowedCredentialIds] is a shortcut that replaces [allowCredentials]. It
+  /// sends no transport hints, so the platform may try any authenticator. To
+  /// narrow the choice, pass [allowCredentials] with `transports`. On iOS and
+  /// macOS a security key is offered only with [hints] or a `usb`, `nfc` or
+  /// `ble` transport.
+  ///
   /// [hints] are WebAuthn hints such as `'security-key'`, `'client-device'`
   /// and `'hybrid'`. Omitted when null.
   static AuthGenerateOptionResponseData createAuthenticationOptions({
@@ -397,11 +403,8 @@ class FlutterPasskeyService {
     final credentials =
         allowedCredentialIds
             ?.map(
-              (id) => AuthGenerateOptionAllowCredential(
-                id: id,
-                type: 'public-key',
-                transports: ['internal', 'hybrid'],
-              ),
+              (id) =>
+                  AuthGenerateOptionAllowCredential(id: id, type: 'public-key'),
             )
             .toList() ??
         allowCredentials;

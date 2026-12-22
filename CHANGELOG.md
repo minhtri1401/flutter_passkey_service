@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - `appid` is passed through on Android and accepted but ignored on iOS/macOS for non-browser apps (Apple restricts it to web browsers); `clientExtensionResults.appid` is always null there.
+- `createAuthenticationOptions(allowedCredentialIds: ...)` no longer adds `transports: ['internal', 'hybrid']` to each credential, so passkeys on USB/NFC security keys can be used through it. Behaviour change: users on web and Android may now be offered a security key; on iOS and macOS a security key still needs `hints`. To narrow the choice, pass `allowCredentials` with `transports`.
 - On iOS and macOS, `authenticatorAttachment: 'cross-platform'` now offers security keys alongside platform passkeys. Servers that already send `cross-platform` will show the security-key option to Apple users.
 
 ## [0.1.0] - 2026-09-20

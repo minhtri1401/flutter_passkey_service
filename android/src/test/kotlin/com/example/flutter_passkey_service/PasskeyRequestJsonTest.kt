@@ -126,6 +126,16 @@ class PasskeyRequestJsonTest {
     }
 
     @Test
+    fun get_credentialWithoutTransports_omitsTheKey() {
+        val request = baseAuth(
+            allow = listOf(AuthGenerateOptionAllowCredential(id = "Y3JlZA", type = "public-key", transports = null)),
+        )
+        val allow = Json.parseToJsonElement(PasskeyJson.buildGetRequestJson(request)).jsonObject["allowCredentials"]!!.jsonArray
+        assertEquals("Y3JlZA", allow[0].jsonObject["id"]!!.jsonPrimitive.content)
+        assertFalse(allow[0].jsonObject.containsKey("transports"))
+    }
+
+    @Test
     fun get_fullOptions_includeEverything() {
         val request = baseAuth(
             allow = listOf(AuthGenerateOptionAllowCredential(id = "Y3JlZA", type = "public-key", transports = listOf("internal", "hybrid"))),

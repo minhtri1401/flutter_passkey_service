@@ -203,6 +203,12 @@ void main() {
         expect(options.allowCredentials[0].id, 'cred-1');
         expect(options.allowCredentials[0].type, 'public-key');
         expect(options.allowCredentials[1].id, 'cred-2');
+        // No transport hints: any authenticator, security keys included.
+        expect(options.allowCredentials[0].transports, isNull);
+        expect(options.allowCredentials[1].transports, isNull);
+        for (final cred in options.toJson()['allowCredentials'] as List) {
+          expect(cred as Map, isNot(contains('transports')));
+        }
       },
     );
   });
