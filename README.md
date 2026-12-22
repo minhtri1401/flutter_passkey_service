@@ -83,14 +83,14 @@ Both Swift Package Manager and CocoaPods are supported on iOS and macOS via the 
 
 ## Tested on
 
-Version 0.2.0 was checked by hand on 2026-12-22 with the example app:
+Version 0.2.0, 2026-12-22. Devices were tested by hand with the example app; Chrome was an automated run.
 
-- **iPhone 14 Pro, iOS 27.2.1, set to Vietnamese:** the example app flows behaved as expected, including `savePassword`, password `signIn`, largeBlob, PRF and the three signals. With `preferImmediatelyAvailableCredentials` and no passkey the result was `noCredentialsAvailable`. Closing the sheet by hand, or after a failed Face ID, gave `userCancelled`.
-- **Mac, macOS 27.0.1, Touch ID:** register, authenticate, PRF, largeBlob write and read, passkey `signIn`, cancel, `preferImmediatelyAvailableCredentials`, the three signals, and `registerConditionally` (it ended with `conditionalCreateNotPerformed`).
-- **Pixel 8, Android 16, Google Password Manager:** register, authenticate, PRF, `preferImmediatelyAvailableCredentials`, `savePassword`, password and passkey `signIn`, the three signals, and `registerConditionally` (it created a passkey). largeBlob returned nothing; we have not established why.
-- **Chrome 159 on macOS, virtual authenticator only:** register, authenticate, PRF, largeBlob and the three signals.
+- **iPhone 14 Pro, iOS 27.2.1 (Vietnamese):** passkey flows, largeBlob, PRF, signals, `savePassword` and password `signIn` worked. No passkey with `preferImmediatelyAvailableCredentials` gave `noCredentialsAvailable`; closing the sheet gave `userCancelled`, also after a failed Face ID.
+- **Mac, macOS 27.0.1 (Touch ID):** passkey register and sign-in, PRF, largeBlob, signals and cancel worked. `registerConditionally` ended with `conditionalCreateNotPerformed`.
+- **Pixel 8, Android 16 (Google Password Manager):** passkey and password flows, PRF, signals and `registerConditionally` worked. largeBlob returned nothing; cause not established.
+- **Chrome 159, virtual authenticator only:** register, sign-in, PRF, largeBlob and signals.
 
-Not tested: Safari, physical security keys, iOS 17 or 18 devices (automated tests ran on an iOS 18.3 simulator only), a successful conditional create on macOS or Chrome, the `savePassword` error on macOS, and password `signIn` on macOS.
+Not tested: Safari, physical security keys, iOS 17/18 devices (an iOS 18.3 simulator ran the automated tests), successful conditional create on macOS or Chrome, the macOS `savePassword` error, password `signIn` on macOS.
 
 ## 🚀 Installation
 
