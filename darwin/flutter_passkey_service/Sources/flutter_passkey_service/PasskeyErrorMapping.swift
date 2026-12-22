@@ -36,9 +36,8 @@ func convertASAuthorizationError(_ error: ASAuthorizationError, preferImmediatel
 
     case .canceled:
         // With .preferImmediatelyAvailableCredentials and no local passkey, the system reports
-        // .canceled without showing UI. The flag alone cannot distinguish that from a real cancel
-        // (the sheet still appears when credentials exist), so inspect the error text chain too.
-        if errorChainContains(nsError, "no credentials") {
+        // .canceled without showing UI, so the flag alone cannot distinguish that from a real cancel.
+        if isNoCredentialsCancel(nsError, preferImmediatelyAvailableCredentials: preferImmediatelyAvailableCredentials) {
             return PasskeyException(
                 errorType: .noCredentialsAvailable,
                 message: preferImmediatelyAvailableCredentials
@@ -103,6 +102,15 @@ func convertASAuthorizationError(_ error: ASAuthorizationError, preferImmediatel
             details: "Unhandled authorization error code \(nsError.code)"
         )
     }
+}
+
+/// True when a `.canceled` error means there was no credential to offer. The system writes a failure
+/// reason for that case and none for a cancel. The reason is localized in the device language, so
+/// its presence is checked, not its text. The English match covers requests made without the flag.
+private func isNoCredentialsCancel(_ error: NSError, preferImmediatelyAvailableCredentials: Bool) -> Bool {
+    let reason = error.userInfo[NSLocalizedFailureReasonErrorKey] as? String ?? ""
+    if preferImmediatelyAvailableCredentials && !reason.isEmpty { return true }
+    return errorChainContains(error, "no credentials")
 }
 
 /// True when the error chain carries Apple's "not associated with domain" failure text.

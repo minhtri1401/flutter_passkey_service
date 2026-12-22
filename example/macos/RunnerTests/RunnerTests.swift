@@ -99,6 +99,39 @@ class RunnerTests: XCTestCase {
       .conditionalCreateNotPerformed)
   }
 
+  // MARK: canceled: no credentials vs real cancel
+
+  private func canceled(_ reason: String?) -> Error {
+    var info: [String: Any] = [:]
+    if let r = reason { info[NSLocalizedFailureReasonErrorKey] = r }
+    return NSError(domain: ASAuthorizationErrorDomain, code: 1001, userInfo: info)
+  }
+
+  private func mappedType(_ error: Error, _ immediate: Bool) -> PasskeyErrorType {
+    convertAuthorizationError(error, preferImmediatelyAvailableCredentials: immediate).errorType
+  }
+
+  // Expected shape on a Vietnamese OS 27 (text from Apple's own string table); not yet captured on a device.
+  func testLocalizedNoCredentialsCancelIsNoCredentialsAvailable() {
+    XCTAssertEqual(mappedType(canceled("Không có sẵn thông tin để đăng nhập."), true), .noCredentialsAvailable)
+  }
+
+  func testEnglishNoCredentialsCancelIsNoCredentialsAvailable() {
+    XCTAssertEqual(mappedType(canceled("No credentials available for login."), true), .noCredentialsAvailable)
+    XCTAssertEqual(mappedType(canceled("No credentials available for login."), false), .noCredentialsAvailable)
+  }
+
+  func testRealCancelStaysUserCancelled() {
+    XCTAssertEqual(mappedType(canceled(nil), true), .userCancelled)
+    XCTAssertEqual(mappedType(canceled(nil), false), .userCancelled)
+    XCTAssertEqual(mappedType(canceled(""), true), .userCancelled)
+  }
+
+  // Without preferImmediatelyAvailableCredentials the system shows UI, so only the English text counts.
+  func testFailureReasonAloneNeedsPreferImmediately() {
+    XCTAssertEqual(mappedType(canceled("Không có sẵn thông tin để đăng nhập."), false), .userCancelled)
+  }
+
   // MARK: RequestSlots
 
   func testRequestSlotsTransitions() {

@@ -94,6 +94,7 @@ On Flutter web, DOMException names map as follows. `message` is the browser's te
 
 ## Platform notes
 
-- iOS and macOS detect "no credentials" and "not associated with domain" by scanning the English text of the system error chain. On a device set to another language, a no-credentials cancel can surface as `userCancelled`.
+- iOS and macOS report a missing passkey and a user cancel with the same system code. With `preferImmediatelyAvailableCredentials`, the plugin returns `noCredentialsAvailable` when the system attaches a failure reason to that code, in any device language. Without the option it matches the English text "no credentials".
+- iOS and macOS detect "not associated with domain" by matching the English text of the system error.
 - Android `CreatePublicKeyCredentialDomException` with the text "Flow has timed out" is mapped to `userCancelled`, not `userTimeout`, because the Credential Manager sheet closes without user action.
 - Android reports `credProps.rk` as `false` when the provider omits it; this is not an error.
