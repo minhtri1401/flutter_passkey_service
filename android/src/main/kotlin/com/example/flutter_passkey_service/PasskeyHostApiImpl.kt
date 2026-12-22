@@ -174,24 +174,40 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
         password: Boolean,
         callback: (Result<SignInResponse>) -> Unit
     ) {
-        callback(Result.failure(notSupportedError("signIn")))
+        slot.beforeModal()
+        val replyOnce = ReplyOnce(callback)
+        scope.launch {
+            replyOnce.completeWith(
+                mapError = { e -> flutterError(exceptionHandler.handleAuthenticationException(asException(e))) }
+            ) {
+                val activityContext = getCurrentActivity() ?: throw IllegalStateException("No active activity found")
+                passkeyService.signIn(passkey, password, activityContext)
+            }
+        }
     }
 
+    /** [request].domain and [request].title are Apple-only and ignored on Android. */
     override fun savePassword(
         request: SavePasswordRequest,
         callback: (Result<Unit>) -> Unit
     ) {
-        callback(Result.failure(notSupportedError("savePassword")))
+        slot.beforeModal()
+        val replyOnce = ReplyOnce(callback)
+        scope.launch {
+            replyOnce.completeWith(
+                mapError = { e -> flutterError(exceptionHandler.handleSavePasswordException(e)) }
+            ) {
+                val activityContext = getCurrentActivity() ?: throw IllegalStateException("No active activity found")
+                passkeyService.savePassword(request, activityContext)
+            }
+        }
     }
 
-    private fun notSupportedError(method: String): FlutterError {
-        val flutterException = PasskeyException(
-            errorType = PasskeyErrorType.PLATFORM_NOT_SUPPORTED,
-            message = "$method is not implemented yet",
-            details = "$method is not implemented on Android"
-        )
-        return FlutterError("PASSKEY_ERROR", flutterException.message, flutterException)
-    }
+    private fun asException(e: Throwable): Exception =
+        e as? Exception ?: RuntimeException("Unexpected error", e)
+
+    private fun flutterError(h: PasskeyOperationException) =
+        FlutterError("PASSKEY_ERROR", h.message, h.passkeyException)
 
     /** Signals are not modal and need no Activity; the callback is invoked exactly once. */
     private fun runSignal(

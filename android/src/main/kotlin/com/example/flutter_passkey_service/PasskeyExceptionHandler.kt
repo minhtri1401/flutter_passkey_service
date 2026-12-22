@@ -1,6 +1,7 @@
 package com.example.flutter_passkey_service
 
 import androidx.credentials.exceptions.CreateCredentialCancellationException
+import androidx.credentials.exceptions.CreateCredentialNoCreateOptionException
 import androidx.credentials.exceptions.CreateCredentialUnknownException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialInterruptedException
@@ -117,6 +118,30 @@ class PasskeyExceptionHandler {
                 }
             }
         }
+    }
+
+    /**
+     * Handles failures of saving a password. Own wording (never includes the password).
+     * NoCreateOption means no provider accepts the password request (autofill off or no
+     * password manager) -> OPERATION_NOT_SUPPORTED.
+     */
+    fun handleSavePasswordException(exception: Throwable): PasskeyOperationException {
+        val details = exception.message ?: ""
+        val (type, message) = when (exception) {
+            is PasskeyOperationException -> return exception
+            is CreateCredentialCancellationException ->
+                PasskeyErrorType.USER_CANCELLED to "User cancelled saving the password"
+            is CreateCredentialNoCreateOptionException ->
+                PasskeyErrorType.OPERATION_NOT_SUPPORTED to "Saving the password failed: no provider can save passwords"
+            is IllegalArgumentException ->
+                PasskeyErrorType.INVALID_PARAMETERS to "Saving the password failed: invalid parameters"
+            is SecurityException ->
+                PasskeyErrorType.INSUFFICIENT_PERMISSIONS to "Saving the password failed: insufficient permissions"
+            is CreateCredentialUnknownException ->
+                PasskeyErrorType.UNKNOWN_ERROR to "Saving the password failed: unknown error"
+            else -> PasskeyErrorType.UNEXPECTED_ERROR to "Saving the password failed: unexpected error"
+        }
+        return PasskeyOperationException(errorType = type, message = message, details = details, cause = exception)
     }
 
     /**

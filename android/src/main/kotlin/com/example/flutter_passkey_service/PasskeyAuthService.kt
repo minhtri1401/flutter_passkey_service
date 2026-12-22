@@ -1,11 +1,14 @@
 package com.example.flutter_passkey_service
 
 import android.content.Context
+import androidx.credentials.CreatePasswordRequest
 import androidx.credentials.CreatePublicKeyCredentialRequest
 import androidx.credentials.CreatePublicKeyCredentialResponse
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetPasswordOption
 import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PasswordCredential
 import androidx.credentials.PublicKeyCredential
 import androidx.credentials.SignalCredentialStateRequest
 import kotlinx.coroutines.flow.Flow
@@ -165,6 +168,22 @@ interface PasskeyAuthService {
      * current user details) to the credential provider. Needs no Activity.
      */
     suspend fun signal(request: SignalCredentialStateRequest)
+
+    /**
+     * Unified sign-in: requests a passkey (when [passkey] is non-null), a saved password
+     * (when [password] is true) or both in one Credential Manager sheet.
+     */
+    suspend fun signIn(
+        passkey: AuthGenerateOptionResponseData?,
+        password: Boolean,
+        activityContext: Context
+    ): SignInResponse
+
+    /**
+     * Saves a password via Credential Manager. Android has no domain/title concept for
+     * passwords, so those request fields are Apple-only and ignored here.
+     */
+    suspend fun savePassword(request: SavePasswordRequest, activityContext: Context)
 }
 
 
@@ -228,5 +247,34 @@ class PasskeyAuthServiceImpl(private val credentialManager: CredentialManager) :
 
     override suspend fun signal(request: SignalCredentialStateRequest) {
         credentialManager.signalCredentialState(request)
+    }
+
+    override suspend fun signIn(
+        passkey: AuthGenerateOptionResponseData?,
+        password: Boolean,
+        activityContext: Context
+    ): SignInResponse {
+        SignInResponseMapper.validateOptions(hasPasskey = passkey != null, password = password)
+        val builder = GetCredentialRequest.Builder()
+        if (password) builder.addCredentialOption(GetPasswordOption())
+        if (passkey != null) {
+            builder.addCredentialOption(GetPublicKeyCredentialOption(PasskeyJson.buildGetRequestJson(passkey)))
+            builder.setPreferImmediatelyAvailableCredentials(
+                passkey.preferImmediatelyAvailableCredentials ?: false
+            )
+        }
+        val response = credentialManager.getCredential(activityContext, builder.build())
+        return when (val cred = response.credential) {
+            is PasswordCredential -> SignInResponseMapper.fromPassword(cred.id, cred.password)
+            is PublicKeyCredential -> SignInResponseMapper.fromPublicKeyJson(cred.authenticationResponseJson)
+            else -> throw SignInResponseMapper.unexpectedCredential(cred.type)
+        }
+    }
+
+    override suspend fun savePassword(request: SavePasswordRequest, activityContext: Context) {
+        credentialManager.createCredential(
+            activityContext,
+            CreatePasswordRequest(request.username, request.password)
+        )
     }
 }
