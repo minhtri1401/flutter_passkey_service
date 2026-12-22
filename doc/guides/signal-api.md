@@ -4,6 +4,8 @@ Last updated: 2026-12-22 (plugin version 0.2.0)
 
 This guide covers `signalUnknownCredential`, `signalAllAcceptedCredentials` and `signalCurrentUserDetails`: when to call them, what each platform does, which errors they throw, and how to use them for key rotation.
 
+The snippets need two imports, `package:flutter_passkey_service/flutter_passkey_service.dart` and `package:flutter_passkey_service/pigeons/messages.g.dart` (request, response and error types).
+
 ## What it is
 
 The WebAuthn Signal API lets your app tell the credential manager (iCloud Keychain, Google Password Manager, a browser) what your server knows about a user's passkeys. The credential manager can then hide a stale passkey or refresh an account label. The calls are hints: they return nothing, and success only means the request was well-formed. Whether anything changes depends on the credential manager.

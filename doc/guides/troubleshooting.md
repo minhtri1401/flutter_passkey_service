@@ -29,6 +29,7 @@ Credential Manager could not validate Digital Asset Links.
 - On Android, the passkey lives in Google Password Manager for the signed-in account. A different account on the same device will not see it.
 - `allowCredentials` narrows the search. If the server sends IDs the device does not have, the result is `noCredentialsAvailable` even though other passkeys exist for the `rpId`. Send an empty list for discoverable-credential sign-in.
 - `preferImmediatelyAvailableCredentials: true` on iOS suppresses the cross-device (QR) option, so a passkey that lives only on another device reports `noCredentialsAvailable`.
+- On iOS and macOS set to a language other than English, a request without that option can report a missing credential as `userCancelled`.
 
 ## `excludeCredentialsMatch`
 
@@ -56,6 +57,7 @@ Since 0.1.0 iOS and macOS decode `user.id` as base64url bytes. Encode the user h
 
 ## largeBlob results are null
 
+- On Android, largeBlob depends on the credential provider. In our test on a Pixel 8 (Android 16) with Google Password Manager it returned nothing; we have not established why. Keep a fallback for your data.
 - largeBlob needs iOS 17 / macOS 14 or an Android provider that supports it. Registration must have sent `enableLargeBlob: true` (or `extensions.largeBlob.support`).
 - `largeBlobRead` and `largeBlobWrite` are mutually exclusive per authentication call.
 - Keep the blob under 1 KB. Larger writes fail at the provider.

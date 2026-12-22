@@ -16,7 +16,6 @@ We welcome contributions from the community and are excited to see what you'll b
 - [Documentation](#-documentation)
 - [Issue Reporting](#-issue-reporting)
 - [Feature Requests](#-feature-requests)
-- [Community](#-community)
 
 ## 🤝 Code of Conduct
 

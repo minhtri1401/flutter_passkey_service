@@ -42,14 +42,14 @@ Fields on `CreatePasskeyResponseData` to send back (all strings are base64url):
 | `id` | String | Credential ID. |
 | `rawId` | String | Same bytes as `id`. |
 | `type` | String | Always `public-key`. |
-| `authenticatorAttachment` | String? | `platform` on both platforms. |
+| `authenticatorAttachment` | String? | `platform`, or `cross-platform` for a security key or another roaming authenticator. |
 | `response.clientDataJSON` | String | Contains the challenge, origin and type. |
 | `response.attestationObject` | String | CBOR attestation object. |
-| `response.transports` | List<String>? | Reported by Android; may be null on iOS. |
-| `response.authenticatorData` | String? | Android only. |
-| `response.publicKeyAlgorithm` | int? | Android only. |
-| `response.publicKey` | String? | Android only. |
-| `clientExtensionResults.credProps.rk` | bool? | Android; iOS/macOS always null. |
+| `response.transports` | List<String>? | `internal`, `hybrid` for Apple platform passkeys. Elsewhere as the authenticator reports them; may be null. |
+| `response.authenticatorData` | String? | Android and web; null on iOS/macOS. |
+| `response.publicKeyAlgorithm` | int? | Android and web; -7 for Apple platform passkeys, null for Apple security keys. |
+| `response.publicKey` | String? | Android and web; null on iOS/macOS. |
+| `clientExtensionResults.credProps.rk` | bool? | Android and web; iOS/macOS always null. |
 | `clientExtensionResults.prf.enabled` | bool? | Whether PRF is available for this credential. |
 | `clientExtensionResults.prf.results` | Map? | Present on iOS 18+/macOS 15+/Android when `extensions.prf.eval` was sent. |
 | `clientExtensionResults.largeBlob.supported` | bool? | Whether the authenticator supports largeBlob. |
@@ -125,4 +125,4 @@ Fields on `GetPasskeyAuthenticationResponseData` to send back:
 
 ## Fields with no platform API
 
-iOS and macOS ignore `pubKeyCredParams`, `timeout`, `hints`, `attestationFormats`, `residentKey`, and `requireResidentKey` because `AuthenticationServices` exposes no setting for them. The `appid` extension input is a string (the U2F AppID URL). It is passed through on Android and accepted but ignored on iOS/macOS for non-browser apps; `clientExtensionResults.appid` is therefore always null on Apple.
+iOS and macOS ignore `timeout`, `attestationFormats` and `requireResidentKey` because `AuthenticationServices` exposes no setting for them. `pubKeyCredParams` and `residentKey` apply to security-key requests only. `hints` are used to decide whether a security key is offered (see [Capabilities and security keys](./capabilities-and-security-keys.md)). The `appid` extension input is a string (the U2F AppID URL). It is passed through on Android and accepted but ignored on iOS/macOS for non-browser apps; `clientExtensionResults.appid` is therefore always null on Apple.

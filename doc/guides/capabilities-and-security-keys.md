@@ -4,6 +4,8 @@ Last updated: 2026-12-22 (plugin version 0.2.0)
 
 This guide covers `getClientCapabilities()`, `registerConditionally()`, the `hints` parameter and how security keys are offered on Apple platforms.
 
+The snippets need two imports, `package:flutter_passkey_service/flutter_passkey_service.dart` and `package:flutter_passkey_service/pigeons/messages.g.dart` (request, response and error types).
+
 ## Client capabilities
 
 `FlutterPasskeyService.getClientCapabilities()` returns a `ClientCapabilities` object with 12 `bool?` keys. It is best-effort and never shows UI. `true` means the OS exposes the API, `false` means it definitely does not, and `null` means unknown (the same as a missing key in WebAuthn `getClientCapabilities()`).

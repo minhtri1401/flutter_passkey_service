@@ -32,7 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - iOS/macOS: with `preferImmediatelyAvailableCredentials` and no local passkey, devices set to a language other than English could report `userCancelled` instead of `noCredentialsAvailable`. Detection no longer depends on the English error text in that case.
 - base64url credential ids and user handles given with `=` padding are stripped of the padding before they reach the platform (signals, `user.id`, exclude and allow credential ids).
 - Android `register`, `authenticate` and signal calls reply exactly once, even if the reply callback throws.
-- README comparison rows "Security keys" and "Conditional create" now say "Not checked" for the competitor.
 
 ### Changed
 - `appid` is passed through on Android and accepted but ignored on iOS/macOS for non-browser apps (Apple restricts it to web browsers); `clientExtensionResults.appid` is always null there.

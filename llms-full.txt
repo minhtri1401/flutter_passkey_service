@@ -23,7 +23,7 @@ Last updated: 2026-12-22 · Current version: 0.2.0 · License: MIT
 | **Platforms** | iOS 16+, macOS 13+, Android API 28+ (library minSdk 23), web (secure context, browser with WebAuthn); Android build needs JDK 17+ and Flutter 3.44+ |
 | **Not supported** | Windows, Linux, conditional get / passkey autofill (not in 0.2.0) |
 | **Backend** | Any WebAuthn relying-party server (SimpleWebAuthn, webauthn4j, py_webauthn, go-webauthn, Corbado, Hanko, ...) |
-| **Extensions** | PRF (iOS 18+ / macOS 15+ / Android), largeBlob (iOS 17+ / macOS 14+ / Android), credProps |
+| **Extensions** | PRF (iOS 18+ / macOS 15+ / Android), largeBlob (iOS 17+ / macOS 14+; on Android it depends on the credential provider), credProps |
 | **Native APIs** | `ASAuthorizationPlatformPublicKeyCredentialProvider` and `ASAuthorizationSecurityKeyPublicKeyCredentialProvider` (Darwin), `androidx.credentials.CredentialManager` 1.6.0 (Android), `navigator.credentials` (web) |
 | **Errors** | One `PasskeyException` with a typed `PasskeyErrorType` enum on every platform |
 | **For AI agents** | [`llms.txt`](./llms.txt), [`llms-full.txt`](./llms-full.txt), [`context7.json`](./context7.json) |
@@ -32,11 +32,12 @@ Last updated: 2026-12-22 · Current version: 0.2.0 · License: MIT
 
 - [Features](#-features)
 - [Platform Support](#-platform-support)
+- [Tested on](#tested-on)
 - [Installation](#-installation)
 - [Migration to 0.1.0](#migration-to-010)
 - [Domain Verification Setup](#-domain-verification-setup)
-  - [iOS Setup](#ios-setup)
-  - [Android Setup](#android-setup)
+  - [iOS Setup](#ios-setup-apple-app-site-association)
+  - [Android Setup](#android-setup-digital-asset-links)
 - [Web setup](#web-setup)
 - [Usage Guide](#-usage-guide)
   - [Registration Flow](#1-registration-flow)
@@ -86,6 +87,17 @@ Last updated: 2026-12-22 · Current version: 0.2.0 · License: MIT
 Building for iOS/macOS requires Xcode 26.2+ (the plugin references `ASCredentialDataManager` for the Signal API). The minimum deployment targets above are unchanged.
 
 Both Swift Package Manager and CocoaPods are supported on iOS and macOS via the shared `darwin/` package.
+
+## Tested on
+
+Version 0.2.0 was checked by hand on 2026-12-22 with the example app:
+
+- **iPhone 14 Pro, iOS 27.2.1, set to Vietnamese:** the example app flows behaved as expected, including `savePassword`, password `signIn`, largeBlob, PRF and the three signals. With `preferImmediatelyAvailableCredentials` and no passkey the result was `noCredentialsAvailable`. Closing the sheet by hand, or after a failed Face ID, gave `userCancelled`.
+- **Mac, macOS 27.0.1, Touch ID:** register, authenticate, PRF, largeBlob write and read, passkey `signIn`, cancel, `preferImmediatelyAvailableCredentials`, the three signals, and `registerConditionally` (it ended with `conditionalCreateNotPerformed`).
+- **Pixel 8, Android 16, Google Password Manager:** register, authenticate, PRF, `preferImmediatelyAvailableCredentials`, `savePassword`, password and passkey `signIn`, the three signals, and `registerConditionally` (it created a passkey). largeBlob returned nothing; we have not established why.
+- **Chrome 159 on macOS, virtual authenticator only:** register, authenticate, PRF, largeBlob and the three signals.
+
+Not tested: Safari, physical security keys, iOS 17 or 18 devices (automated tests ran on an iOS 18.3 simulator only), a successful conditional create on macOS or Chrome, the `savePassword` error on macOS, and password `signIn` on macOS.
 
 ## 🚀 Installation
 
@@ -171,12 +183,15 @@ Conditional get / autofill is not supported on web. Windows and Linux remain uns
 
 ## 💻 Usage Guide
 
+Import both libraries. The main library has the `FlutterPasskeyService` API, `ClientCapabilities` and `SignInResult`. The request, response and error types (such as `PasskeyException` and `PasskeyErrorType`) are in `pigeons/messages.g.dart`. The snippets below assume both imports.
+
 ### 1. Registration Flow
 
 Create a new Passkey credential for the user. Usually, you request creation options from your backend.
 
 ```dart
 import 'package:flutter_passkey_service/flutter_passkey_service.dart';
+import 'package:flutter_passkey_service/pigeons/messages.g.dart';
 
 Future<void> registerPasskey() async {
   try {
@@ -294,7 +309,9 @@ final derivedKey = response.clientExtensionResults?.prf?.results?['first'];
 ```
 
 **Large Blob Storage**
-The Large Blob extension lets you store up to 1KB of arbitrary data directly within the passkey hardware.
+The Large Blob extension lets you store up to 1KB of arbitrary data with the passkey.
+
+On Android, largeBlob depends on the credential provider. In our test on a Pixel 8 (Android 16) with Google Password Manager it returned nothing. Check `clientExtensionResults.largeBlob.supported` after registration and keep a fallback.
 
 ```dart
 // 1. Enable Large Blob Support during Registration
@@ -383,13 +400,15 @@ For granular control, you can define custom options using the typed model classe
 final customOptions = RegisterGenerateOptionData(
   challenge: '...',
   rp: RegisterGenerateOptionRp(name: 'App', id: 'domain.com'),
-  user: RegisterGenerateOptionUser(id: 'user', name: 'user', displayName: 'User'),
+  user: RegisterGenerateOptionUser(id: 'dXNlci0xMjM', name: 'user', displayName: 'User'),
   pubKeyCredParams: [
     RegisterGenerateOptionPublicKeyParams(alg: -7, type: 'public-key'), // ES256
     RegisterGenerateOptionPublicKeyParams(alg: -257, type: 'public-key'), // RS256
   ],
   timeout: 60000,
   attestation: 'direct',
+  excludeCredentials: [],
+  extensions: RegisterGenerateOptionExtension(credProps: true),
   authenticatorSelection: RegisterGenerateOptionAuthenticatorSelection(
     residentKey: 'required',
     userVerification: 'required',
@@ -481,7 +500,7 @@ Facts below were checked against each package's pub.dev page on 2026-10-03. Veri
 | Purpose | WebAuthn passkey registration and assertion against your own server | WebAuthn passkey registration and assertion, optional Corbado backend | Device-local biometric prompt only; no server-verifiable credential |
 | Platforms | iOS, macOS, Android, Web | iOS, macOS, Android, Web, Windows | iOS, macOS, Android, Windows |
 | PRF extension | Yes (iOS 18+, macOS 15+, Android) | Yes (iOS 18+, macOS 15+, Android, Web, Windows) | n/a |
-| largeBlob extension | Yes (iOS 17+, macOS 14+, Android) | Not documented on pub.dev as of 2026-10 | n/a |
+| largeBlob extension | Yes (iOS 17+, macOS 14+; Android depends on the provider) | Not documented on pub.dev as of 2026-10 | n/a |
 | Server JSON helpers | `createRegistrationOptionsFromJson` / `createAuthenticationOptionsFromJson` | Typed request objects | n/a |
 | Platform channel | Pigeon (generated, type-safe) | Federated plugin | Federated plugin |
 | Security keys | Yes on iOS / macOS (see [guide](./doc/guides/capabilities-and-security-keys.md)); Android via the provider | Not checked | n/a |
@@ -517,10 +536,10 @@ Apple could not validate `https://<rpId>/.well-known/apple-app-site-association`
 No passkey exists for `rpId` on this device or in the synced keychain, or `allowCredentials` listed IDs the device does not have. Offer registration, or send an empty `allowCredentials` list for discoverable sign-in.
 
 **How do I derive an encryption key from a passkey?**
-Register with `enablePrf: true`, then authenticate with `prfEval: {'first': base64urlSalt}` and read `response.clientExtensionResults?.prf?.results?['first']`. The 32-byte output is suitable as a key-encryption key for local data. See the [PRF guide](./kek_feature_article.md).
+Register with `enablePrf: true`, then authenticate with `prfEval: {'first': base64urlSalt}` and read `response.clientExtensionResults?.prf?.results?['first']`. The 32-byte output is suitable as a key-encryption key for local data. See the [PRF guide](https://github.com/minhtri1401/flutter_passkey_service/blob/main/kek_feature_article.md).
 
 **Can I store data on the passkey?**
-Yes, up to about 1 KB with the largeBlob extension. Register with `enableLargeBlob: true`, then authenticate with `largeBlobWrite: bytes` or `largeBlobRead: true`. See the [largeBlob guide](./large_blob_article.md).
+Yes, up to about 1 KB with the largeBlob extension. Register with `enableLargeBlob: true`, then authenticate with `largeBlobWrite: bytes` or `largeBlobRead: true`. On Android it depends on the credential provider; see [troubleshooting](./doc/guides/troubleshooting.md#largeblob-results-are-null). See the [largeBlob guide](https://github.com/minhtri1401/flutter_passkey_service/blob/main/large_blob_article.md).
 
 **Does it support hardware security keys?**
 Yes. On iOS and macOS, set `authenticatorAttachment: 'cross-platform'` or pass `hints` (such as `'security-key'`) and the plugin also requests a security key. With neither, only platform passkeys are offered. On Android the request JSON is forwarded and the provider decides; on web the browser decides. See [Security keys](#8-security-keys).
@@ -549,7 +568,7 @@ Yes, in a limited way. `signIn()` offers saved passwords and passkeys in one sys
 - [Signal API](./doc/guides/signal-api.md): when to call each signal method, per-platform behaviour, errors and the key-rotation recipe.
 - [Flutter web](./doc/guides/web.md): setup, `rpId` and origin rules, option conversion, capabilities, conditional create, error mapping and limitations.
 - [Troubleshooting](./doc/guides/troubleshooting.md): domain association, "no credentials", emulators, macOS entitlements, web.
-- [Deriving a Key Encryption Key with PRF](./kek_feature_article.md) and [storing data with largeBlob](./large_blob_article.md).
+- [Deriving a Key Encryption Key with PRF](https://github.com/minhtri1401/flutter_passkey_service/blob/main/kek_feature_article.md) and [storing data with largeBlob](https://github.com/minhtri1401/flutter_passkey_service/blob/main/large_blob_article.md).
 - [API reference on pub.dev](https://pub.dev/documentation/flutter_passkey_service/latest/).
 
 ## 🔐 Security Considerations
@@ -590,6 +609,9 @@ Last updated: 2026-12-22 (plugin version 0.2.0)
 Every failure in `flutter_passkey_service` is thrown as a `PasskeyException` with three fields: `errorType` (a `PasskeyErrorType` enum value), `message` (short, English, plugin-authored) and `details` (the underlying platform error text). Catch it like this:
 
 ```dart
+import 'package:flutter_passkey_service/flutter_passkey_service.dart';
+import 'package:flutter_passkey_service/pigeons/messages.g.dart';
+
 try {
   final response = await FlutterPasskeyService.authenticate(options);
 } on PasskeyException catch (e) {
@@ -624,7 +646,7 @@ try {
 
 | `errorType` | Category | Platforms | Source |
 |---|---|---|---|
-| `invalidParameters` | Input validation | Android, web | `signIn` with no `passkey` and `password: false`, or `savePassword` with an empty `username`, `password` or `domain` (both raised in Dart). Signal API: empty `rpId` (raised in Dart), or Android rejected the signal request JSON. Android: `IllegalArgumentException` while building the request. Web: `TypeError` or `EncodingError` from the browser's JSON parse helpers or `navigator.credentials`. |
+| `invalidParameters` | Input validation | iOS, macOS, Android, web | `signIn` with no `passkey` and `password: false`, or `savePassword` with an empty `username`, `password` or `domain` (both raised in Dart). Signal API: empty `rpId` (raised in Dart), or Android rejected the signal request JSON. Android: `IllegalArgumentException` while building the request. Web: `TypeError` or `EncodingError` from the browser's JSON parse helpers or `navigator.credentials`. |
 | `missingRequiredField` | Input validation | reserved | Not raised by 0.2.0. |
 | `invalidFormat` | Input validation | iOS, macOS, Android | Android: WebAuthn `DataError`, `InvalidCharacterError` or `SyntaxError`. iOS/macOS: `user.id` could not be base64url-decoded or decoded to zero bytes, or `prf.eval.first` is missing or not base64url. Signal API (all platforms, raised in Dart): an id is empty or not base64url; `details` names the field, such as `allAcceptedCredentialIds[1]`. |
 | `decodingChallenge` | Input validation | iOS, macOS | The `challenge` string is not valid base64url. |
@@ -693,6 +715,8 @@ On Flutter web, DOMException names map as follows. `message` is the browser's te
 Last updated: 2026-12-22 (plugin version 0.2.0)
 
 This guide covers `getClientCapabilities()`, `registerConditionally()`, the `hints` parameter and how security keys are offered on Apple platforms.
+
+The snippets need two imports, `package:flutter_passkey_service/flutter_passkey_service.dart` and `package:flutter_passkey_service/pigeons/messages.g.dart` (request, response and error types).
 
 ## Client capabilities
 
@@ -820,14 +844,14 @@ Fields on `CreatePasskeyResponseData` to send back (all strings are base64url):
 | `id` | String | Credential ID. |
 | `rawId` | String | Same bytes as `id`. |
 | `type` | String | Always `public-key`. |
-| `authenticatorAttachment` | String? | `platform` on both platforms. |
+| `authenticatorAttachment` | String? | `platform`, or `cross-platform` for a security key or another roaming authenticator. |
 | `response.clientDataJSON` | String | Contains the challenge, origin and type. |
 | `response.attestationObject` | String | CBOR attestation object. |
-| `response.transports` | List<String>? | Reported by Android; may be null on iOS. |
-| `response.authenticatorData` | String? | Android only. |
-| `response.publicKeyAlgorithm` | int? | Android only. |
-| `response.publicKey` | String? | Android only. |
-| `clientExtensionResults.credProps.rk` | bool? | Android; iOS/macOS always null. |
+| `response.transports` | List<String>? | `internal`, `hybrid` for Apple platform passkeys. Elsewhere as the authenticator reports them; may be null. |
+| `response.authenticatorData` | String? | Android and web; null on iOS/macOS. |
+| `response.publicKeyAlgorithm` | int? | Android and web; -7 for Apple platform passkeys, null for Apple security keys. |
+| `response.publicKey` | String? | Android and web; null on iOS/macOS. |
+| `clientExtensionResults.credProps.rk` | bool? | Android and web; iOS/macOS always null. |
 | `clientExtensionResults.prf.enabled` | bool? | Whether PRF is available for this credential. |
 | `clientExtensionResults.prf.results` | Map? | Present on iOS 18+/macOS 15+/Android when `extensions.prf.eval` was sent. |
 | `clientExtensionResults.largeBlob.supported` | bool? | Whether the authenticator supports largeBlob. |
@@ -903,7 +927,7 @@ Fields on `GetPasskeyAuthenticationResponseData` to send back:
 
 ## Fields with no platform API
 
-iOS and macOS ignore `pubKeyCredParams`, `timeout`, `hints`, `attestationFormats`, `residentKey`, and `requireResidentKey` because `AuthenticationServices` exposes no setting for them. The `appid` extension input is a string (the U2F AppID URL). It is passed through on Android and accepted but ignored on iOS/macOS for non-browser apps; `clientExtensionResults.appid` is therefore always null on Apple.
+iOS and macOS ignore `timeout`, `attestationFormats` and `requireResidentKey` because `AuthenticationServices` exposes no setting for them. `pubKeyCredParams` and `residentKey` apply to security-key requests only. `hints` are used to decide whether a security key is offered (see [Capabilities and security keys](./capabilities-and-security-keys.md)). The `appid` extension input is a string (the U2F AppID URL). It is passed through on Android and accepted but ignored on iOS/macOS for non-browser apps; `clientExtensionResults.appid` is therefore always null on Apple.
 
 <!-- ===== END doc/guides/server-integration.md ===== -->
 
@@ -940,6 +964,7 @@ Credential Manager could not validate Digital Asset Links.
 - On Android, the passkey lives in Google Password Manager for the signed-in account. A different account on the same device will not see it.
 - `allowCredentials` narrows the search. If the server sends IDs the device does not have, the result is `noCredentialsAvailable` even though other passkeys exist for the `rpId`. Send an empty list for discoverable-credential sign-in.
 - `preferImmediatelyAvailableCredentials: true` on iOS suppresses the cross-device (QR) option, so a passkey that lives only on another device reports `noCredentialsAvailable`.
+- On iOS and macOS set to a language other than English, a request without that option can report a missing credential as `userCancelled`.
 
 ## `excludeCredentialsMatch`
 
@@ -967,6 +992,7 @@ Since 0.1.0 iOS and macOS decode `user.id` as base64url bytes. Encode the user h
 
 ## largeBlob results are null
 
+- On Android, largeBlob depends on the credential provider. In our test on a Pixel 8 (Android 16) with Google Password Manager it returned nothing; we have not established why. Keep a fallback for your data.
 - largeBlob needs iOS 17 / macOS 14 or an Android provider that supports it. Registration must have sent `enableLargeBlob: true` (or `extensions.largeBlob.support`).
 - `largeBlobRead` and `largeBlobWrite` are mutually exclusive per authentication call.
 - Keep the blob under 1 KB. Larger writes fail at the provider.
@@ -1115,6 +1141,8 @@ Last updated: 2026-12-22 (plugin version 0.2.0)
 
 This guide covers `signalUnknownCredential`, `signalAllAcceptedCredentials` and `signalCurrentUserDetails`: when to call them, what each platform does, which errors they throw, and how to use them for key rotation.
 
+The snippets need two imports, `package:flutter_passkey_service/flutter_passkey_service.dart` and `package:flutter_passkey_service/pigeons/messages.g.dart` (request, response and error types).
+
 ## What it is
 
 The WebAuthn Signal API lets your app tell the credential manager (iCloud Keychain, Google Password Manager, a browser) what your server knows about a user's passkeys. The credential manager can then hide a stale passkey or refresh an account label. The calls are hints: they return nothing, and success only means the request was well-formed. Whether anything changes depends on the credential manager.
@@ -1235,6 +1263,8 @@ await FlutterPasskeyService.signalUnknownCredential(
 Last updated: 2026-12-22 (plugin version 0.2.0)
 
 This guide covers `signIn`, `savePassword` and how to move users from passwords to passkeys: what each call does, which platforms support it, and which errors it throws.
+
+The snippets need two imports, `package:flutter_passkey_service/flutter_passkey_service.dart` and `package:flutter_passkey_service/pigeons/messages.g.dart` (request, response and error types).
 
 ## Overview
 
@@ -1375,7 +1405,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - iOS/macOS: with `preferImmediatelyAvailableCredentials` and no local passkey, devices set to a language other than English could report `userCancelled` instead of `noCredentialsAvailable`. Detection no longer depends on the English error text in that case.
 - base64url credential ids and user handles given with `=` padding are stripped of the padding before they reach the platform (signals, `user.id`, exclude and allow credential ids).
 - Android `register`, `authenticate` and signal calls reply exactly once, even if the reply callback throws.
-- README comparison rows "Security keys" and "Conditional create" now say "Not checked" for the competitor.
 
 ### Changed
 - `appid` is passed through on Android and accepted but ignored on iOS/macOS for non-browser apps (Apple restricts it to web browsers); `clientExtensionResults.appid` is always null there.

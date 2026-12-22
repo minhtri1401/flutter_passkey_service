@@ -5,6 +5,9 @@ Last updated: 2026-12-22 (plugin version 0.2.0)
 Every failure in `flutter_passkey_service` is thrown as a `PasskeyException` with three fields: `errorType` (a `PasskeyErrorType` enum value), `message` (short, English, plugin-authored) and `details` (the underlying platform error text). Catch it like this:
 
 ```dart
+import 'package:flutter_passkey_service/flutter_passkey_service.dart';
+import 'package:flutter_passkey_service/pigeons/messages.g.dart';
+
 try {
   final response = await FlutterPasskeyService.authenticate(options);
 } on PasskeyException catch (e) {
@@ -39,7 +42,7 @@ try {
 
 | `errorType` | Category | Platforms | Source |
 |---|---|---|---|
-| `invalidParameters` | Input validation | Android, web | `signIn` with no `passkey` and `password: false`, or `savePassword` with an empty `username`, `password` or `domain` (both raised in Dart). Signal API: empty `rpId` (raised in Dart), or Android rejected the signal request JSON. Android: `IllegalArgumentException` while building the request. Web: `TypeError` or `EncodingError` from the browser's JSON parse helpers or `navigator.credentials`. |
+| `invalidParameters` | Input validation | iOS, macOS, Android, web | `signIn` with no `passkey` and `password: false`, or `savePassword` with an empty `username`, `password` or `domain` (both raised in Dart). Signal API: empty `rpId` (raised in Dart), or Android rejected the signal request JSON. Android: `IllegalArgumentException` while building the request. Web: `TypeError` or `EncodingError` from the browser's JSON parse helpers or `navigator.credentials`. |
 | `missingRequiredField` | Input validation | reserved | Not raised by 0.2.0. |
 | `invalidFormat` | Input validation | iOS, macOS, Android | Android: WebAuthn `DataError`, `InvalidCharacterError` or `SyntaxError`. iOS/macOS: `user.id` could not be base64url-decoded or decoded to zero bytes, or `prf.eval.first` is missing or not base64url. Signal API (all platforms, raised in Dart): an id is empty or not base64url; `details` names the field, such as `allAcceptedCredentialIds[1]`. |
 | `decodingChallenge` | Input validation | iOS, macOS | The `challenge` string is not valid base64url. |

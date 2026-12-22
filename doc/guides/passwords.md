@@ -4,6 +4,8 @@ Last updated: 2026-12-22 (plugin version 0.2.0)
 
 This guide covers `signIn`, `savePassword` and how to move users from passwords to passkeys: what each call does, which platforms support it, and which errors it throws.
 
+The snippets need two imports, `package:flutter_passkey_service/flutter_passkey_service.dart` and `package:flutter_passkey_service/pigeons/messages.g.dart` (request, response and error types).
+
 ## Overview
 
 - `signIn({passkey, password = true})` shows one system sheet with saved passwords and passkeys and returns a sealed `SignInResult`: `PasskeySignInResult(credential)` or `PasswordSignInResult(username, password)`.

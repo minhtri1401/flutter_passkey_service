@@ -4,7 +4,7 @@
 
 What if your passkey was more than just a key? What if it was also a tiny, cryptographically secure "vault" that travels with you? 
 
-The **Large Blob extension** in WebAuthn allows you to store and retrieve small amounts of arbitrary data (up to 1024 bytes) directly on the passkey hardware. This data is protected by the same biometric security as the passkey itself and is synchronizable across devices through services like iCloud Keychain or Google Password Manager.
+The **Large Blob extension** in WebAuthn allows you to store and retrieve small amounts of arbitrary data (up to 1024 bytes) with the passkey. This data is protected by the same biometric security as the passkey itself. Whether it is stored and synced depends on the platform and credential provider.
 
 In this guide, we'll show you how to leverage the Large Blob feature in your Flutter apps using `flutter_passkey_service`.
 
@@ -22,6 +22,7 @@ Most WebAuthn extensions are designed for authentication metadata. **Large Blob*
 ### Limitations:
 * **Size**: Most authenticators are capped at **1KB (1024 bytes)**.
 * **Hardware Support**: While growing, not all authenticators (especially older security keys) support Large Blob storage yet.
+* **Android**: support depends on the credential provider. In our test on a Pixel 8 (Android 16) with Google Password Manager, largeBlob returned nothing.
 
 ---
 
@@ -35,13 +36,14 @@ To use Large Blob, you must first signal that you want to support it when the pa
 
 ```dart
 import 'package:flutter_passkey_service/flutter_passkey_service.dart';
+import 'package:flutter_passkey_service/pigeons/messages.g.dart';
 
 Future<void> registerWithLargeBlob() async {
   final options = FlutterPasskeyService.createRegistrationOptions(
     challenge: 'your-server-generated-challenge',
     rpName: 'My Secure App',
     rpId: 'example.com',
-    userId: 'user-123',
+    userId: 'dXNlci0xMjM', // base64url of the user handle
     username: 'user@example.com',
     enableLargeBlob: true, // <-- Enable support here
   );
