@@ -1356,7 +1356,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Android toolchain:** the plugin's Android module now compiles with Java 17 and targets the AGP 9 / Kotlin 2.4 toolchain. It no longer applies `kotlin-android` itself; it relies on AGP 9 built-in Kotlin or on Flutter's Gradle plugin applying it. Apps need JDK 17+ and Flutter 3.44.0 or newer. The example app builds with Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20.
 
-- **Possible break:** `PasskeyErrorType.conditionalCreateNotPerformed` is a new enum case. Exhaustive `switch` statements over `PasskeyErrorType` without a `default` branch will stop compiling. Later changes may add more cases to this list.
+- **Possible break:** `PasskeyErrorType.conditionalCreateNotPerformed` is a new enum case. Exhaustive `switch` statements over `PasskeyErrorType` without a `default` branch will stop compiling.
 
 ### Added
 - Flutter Web support. `register`, `authenticate`, `getClientCapabilities()` and `registerConditionally()` run on `navigator.credentials` with the same Dart API and `PasskeyException` errors as mobile; options and responses use the browser's JSON helpers when present with a built-in fallback, and conditional create runs only when the browser reports `conditionalCreate`. Needs a secure context (https or `localhost`); conditional get / autofill is not supported. Works with dart2js and dart2wasm. New guide `doc/guides/web.md`.
