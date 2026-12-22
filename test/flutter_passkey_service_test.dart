@@ -373,8 +373,10 @@ void main() {
         // Verify toJson serialization
         final toJsonResult = options.toJson();
         expect(toJsonResult['hints'], ["security-key"]);
-        expect(toJsonResult['extensions']['appid'],
-            'https://example.com/app-id.json');
+        expect(
+          toJsonResult['extensions']['appid'],
+          'https://example.com/app-id.json',
+        );
       },
     );
 
@@ -591,13 +593,15 @@ void main() {
     );
 
     test('appid is omitted from toJson when null', () {
-      final options = FlutterPasskeyService.createAuthenticationOptionsFromJson({
-        "challenge": "auth-challenge",
-        "rpId": "example.com",
-        "extensions": {
-          "largeBlob": {"read": true},
+      final options = FlutterPasskeyService.createAuthenticationOptionsFromJson(
+        {
+          "challenge": "auth-challenge",
+          "rpId": "example.com",
+          "extensions": {
+            "largeBlob": {"read": true},
+          },
         },
-      });
+      );
       expect(options.extensions?.appid, isNull);
       expect(
         (options.toJson()['extensions'] as Map).containsKey('appid'),
