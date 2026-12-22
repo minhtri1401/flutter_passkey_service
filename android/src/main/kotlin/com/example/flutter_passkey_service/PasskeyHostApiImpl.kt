@@ -38,31 +38,16 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
         callback: (Result<CreatePasskeyResponseData>) -> Unit
     ) {
         slot.beforeModal()
+        val replyOnce = ReplyOnce(callback)
         scope.launch {
-            try {
-                // Get the current activity context
-                val activityContext = getCurrentActivity() ?: throw IllegalStateException("No active activity found")
-                
-                // Use the passkey service to register
-                passkeyService.register(options, activityContext).collect { result ->
-                    callback(Result.success(result))
+            replyOnce.completeWithSingle(
+                mapError = { e ->
+                    val h = exceptionHandler.handleRegistrationException(asException(e))
+                    FlutterError("PASSKEY_ERROR", e.message, h.passkeyException)
                 }
-            } catch (e: PasskeyOperationException) {
-                // Convert to Flutter exception format
-                val flutterException = PasskeyException(
-                    errorType = e.passkeyException.errorType,
-                    message = e.passkeyException.message,
-                    details = e.passkeyException.details
-                )
-                callback(Result.failure(FlutterError("PASSKEY_ERROR", e.message, flutterException)))
-            } catch (e: Exception) {
-                val handledException = exceptionHandler.handleRegistrationException(e)
-                val flutterException = PasskeyException(
-                    errorType = handledException.passkeyException.errorType,
-                    message = handledException.passkeyException.message,
-                    details = handledException.passkeyException.details
-                )
-                callback(Result.failure(FlutterError("PASSKEY_ERROR", e.message, flutterException)))
+            ) {
+                val activityContext = getCurrentActivity() ?: throw IllegalStateException("No active activity found")
+                passkeyService.register(options, activityContext)
             }
         }
     }
@@ -78,31 +63,16 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
         callback: (Result<GetPasskeyAuthenticationResponseData>) -> Unit
     ) {
         slot.beforeModal()
+        val replyOnce = ReplyOnce(callback)
         scope.launch {
-            try {
-                // Get the current activity context
-                val activityContext = getCurrentActivity() ?: throw IllegalStateException("No active activity found")
-                
-                // Use the passkey service to authenticate
-                passkeyService.authenticate(request, activityContext).collect { result ->
-                    callback(Result.success(result))
+            replyOnce.completeWithSingle(
+                mapError = { e ->
+                    val h = exceptionHandler.handleAuthenticationException(asException(e))
+                    FlutterError("PASSKEY_ERROR", e.message, h.passkeyException)
                 }
-            } catch (e: PasskeyOperationException) {
-                // Convert to Flutter exception format
-                val flutterException = PasskeyException(
-                    errorType = e.passkeyException.errorType,
-                    message = e.passkeyException.message,
-                    details = e.passkeyException.details
-                )
-                callback(Result.failure(FlutterError("PASSKEY_ERROR", e.message, flutterException)))
-            } catch (e: Exception) {
-                val handledException = exceptionHandler.handleAuthenticationException(e)
-                val flutterException = PasskeyException(
-                    errorType = handledException.passkeyException.errorType,
-                    message = handledException.passkeyException.message,
-                    details = handledException.passkeyException.details
-                )
-                callback(Result.failure(FlutterError("PASSKEY_ERROR", e.message, flutterException)))
+            ) {
+                val activityContext = getCurrentActivity() ?: throw IllegalStateException("No active activity found")
+                passkeyService.authenticate(request, activityContext)
             }
         }
     }

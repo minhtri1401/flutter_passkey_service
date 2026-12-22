@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - base64url credential ids and user handles given with `=` padding are stripped of the padding before they reach the platform (signals, `user.id`, exclude and allow credential ids).
-- Android signal calls reply exactly once, even if the reply callback throws.
+- Android `register`, `authenticate` and signal calls reply exactly once, even if the reply callback throws.
 - README comparison rows "Security keys" and "Conditional create" now say "Not checked" for the competitor.
 
 ### Changed
