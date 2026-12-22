@@ -15,6 +15,14 @@ For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
 
+## Relying party ID
+
+The example uses `example.com` as `rpId` on mobile and desktop. To run real passkey flows, pass your own domain, one that hosts the association files for your build:
+
+```bash
+flutter run --dart-define=PASSKEY_RP_ID=your.domain
+```
+
 ## macOS
 
 Real passkey flows on macOS need the associated-domains entitlement (`com.apple.developer.associated-domains` with `webcredentials:yourdomain.com`) in `macos/Runner/DebugProfile.entitlements` and `Release.entitlements`, plus a signing team. The checked-in runner builds without them but cannot complete registration or authentication.
