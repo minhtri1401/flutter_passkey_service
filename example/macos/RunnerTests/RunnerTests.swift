@@ -111,7 +111,7 @@ class RunnerTests: XCTestCase {
     convertAuthorizationError(error, preferImmediatelyAvailableCredentials: immediate).errorType
   }
 
-  // Expected shape on a Vietnamese OS 27 (text from Apple's own string table); not yet captured on a device.
+  // Vietnamese reason text, as captured from an iPhone on iOS 27 set to Vietnamese.
   func testLocalizedNoCredentialsCancelIsNoCredentialsAvailable() {
     XCTAssertEqual(mappedType(canceled("Không có sẵn thông tin để đăng nhập."), true), .noCredentialsAvailable)
   }
@@ -121,7 +121,7 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(mappedType(canceled("No credentials available for login."), false), .noCredentialsAvailable)
   }
 
-  func testRealCancelStaysUserCancelled() {
+  func testCancelWithoutFailureReasonIsUserCancelled() {
     XCTAssertEqual(mappedType(canceled(nil), true), .userCancelled)
     XCTAssertEqual(mappedType(canceled(nil), false), .userCancelled)
     XCTAssertEqual(mappedType(canceled(""), true), .userCancelled)

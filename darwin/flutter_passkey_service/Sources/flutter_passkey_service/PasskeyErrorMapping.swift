@@ -12,7 +12,8 @@ func pigeonError(_ exception: PasskeyException) -> PigeonError {
 
 /// Maps any error from ASAuthorizationController to a typed PasskeyException.
 /// - Parameter preferImmediatelyAvailableCredentials: whether the assertion was performed with
-///   that option; used only to word the "no credentials" message.
+///   that option. It affects the error type (a `.canceled` error with a failure reason becomes
+///   `.noCredentialsAvailable`) and the wording of that message.
 func convertAuthorizationError(_ error: Error, preferImmediatelyAvailableCredentials: Bool) -> PasskeyException {
     if let asError = error as? ASAuthorizationError {
         return convertASAuthorizationError(asError, preferImmediatelyAvailableCredentials: preferImmediatelyAvailableCredentials)
@@ -104,9 +105,11 @@ func convertASAuthorizationError(_ error: ASAuthorizationError, preferImmediatel
     }
 }
 
-/// True when a `.canceled` error means there was no credential to offer. The system writes a failure
-/// reason for that case and none for a cancel. The reason is localized in the device language, so
-/// its presence is checked, not its text. The English match covers requests made without the flag.
+/// True when a `.canceled` error means there was no credential to offer. In our tests the system
+/// attached a failure reason in that case, and none when the sheet was closed by hand, when
+/// `cancel()` was called, or after a failed Face ID. Apple does not document this behavior. The
+/// reason is localized in the device language, so its presence is checked, not its text. Without
+/// the flag only the English text is matched.
 private func isNoCredentialsCancel(_ error: NSError, preferImmediatelyAvailableCredentials: Bool) -> Bool {
     let reason = error.userInfo[NSLocalizedFailureReasonErrorKey] as? String ?? ""
     if preferImmediatelyAvailableCredentials && !reason.isEmpty { return true }
