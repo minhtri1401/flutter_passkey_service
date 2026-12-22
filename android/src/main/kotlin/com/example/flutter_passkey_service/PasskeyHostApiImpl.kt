@@ -14,7 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicBoolean
 
 class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -120,10 +119,8 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
         options: RegisterGenerateOptionData,
         callback: (Result<CreatePasskeyResponseData>) -> Unit
     ) {
-        val replied = AtomicBoolean(false)
-        fun reply(result: Result<CreatePasskeyResponseData>) {
-            if (replied.compareAndSet(false, true)) callback(result)
-        }
+        val replyOnce = ReplyOnce(callback)
+        fun reply(result: Result<CreatePasskeyResponseData>) = replyOnce.reply(result)
         // ATOMIC: the body always starts, even if cancelled before first dispatch,
         // so the callback is never dropped.
         val job = scope.launch(start = CoroutineStart.ATOMIC) {
@@ -201,13 +198,15 @@ class PasskeyHostApiImpl(context: Context) : PasskeyHostApi {
         callback: (Result<Unit>) -> Unit,
         buildRequest: () -> SignalCredentialStateRequest
     ) {
+        val replyOnce = ReplyOnce(callback)
         scope.launch {
-            try {
+            replyOnce.completeWith(
+                mapError = { e ->
+                    val h = exceptionHandler.handleSignalException(e)
+                    FlutterError("PASSKEY_ERROR", h.message, h.passkeyException)
+                }
+            ) {
                 passkeyService.signal(buildRequest())
-                callback(Result.success(Unit))
-            } catch (e: Throwable) {
-                val h = exceptionHandler.handleSignalException(e)
-                callback(Result.failure(FlutterError("PASSKEY_ERROR", h.message, h.passkeyException)))
             }
         }
     }
