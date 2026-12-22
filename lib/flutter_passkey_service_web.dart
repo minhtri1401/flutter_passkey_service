@@ -73,21 +73,37 @@ class FlutterPasskeyServiceWeb extends FlutterPasskeyServicePlatform {
     'displayName': displayName,
   });
 
+  /// Signs in with a passkey only. Passwords are not supported on web, so
+  /// [password] is ignored and a null [passkey] throws `platformNotSupported`.
+  ///
+  /// Runs the same path as [authenticate], so a pending conditional create is
+  /// aborted and errors are mapped identically.
   @override
   Future<SignInResponse> signIn({
     AuthGenerateOptionResponseData? passkey,
     required bool password,
-  }) async => throw _passwordNotImplemented('signIn');
+  }) async {
+    if (passkey == null) {
+      throw PasskeyException(
+        errorType: PasskeyErrorType.platformNotSupported,
+        message: 'Password sign-in is not supported on web; use a passkey',
+        details: '',
+      );
+    }
+    final result = await authenticate(passkey);
+    return SignInResponse(passkey: result);
+  }
 
+  /// Saving passwords is not supported on web; always throws
+  /// `platformNotSupported`.
   @override
-  Future<void> savePassword(SavePasswordRequest request) async =>
-      throw _passwordNotImplemented('savePassword');
-
-  PasskeyException _passwordNotImplemented(String method) => PasskeyException(
-    errorType: PasskeyErrorType.platformNotSupported,
-    message: '$method is not implemented on web yet',
-    details: '',
-  );
+  Future<void> savePassword(SavePasswordRequest request) async {
+    throw PasskeyException(
+      errorType: PasskeyErrorType.platformNotSupported,
+      message: 'Saving passwords is not supported on web',
+      details: '',
+    );
+  }
 
   /// Creates a passkey through `navigator.credentials.create`.
   ///
