@@ -130,35 +130,65 @@ func deepHashMessages(value: Any?, hasher: inout Hasher) {
 
 /// Predefined error types for consistent error handling across platforms
 enum PasskeyErrorType: Int {
+  /// A parameter is missing or not accepted.
   case invalidParameters = 0
+  /// A required field is missing. Reserved, not raised.
   case missingRequiredField = 1
+  /// A value could not be decoded or has the wrong format.
   case invalidFormat = 2
+  /// The challenge is not valid base64url.
   case decodingChallenge = 3
+  /// The user dismissed or cancelled the request.
   case userCancelled = 4
+  /// The request timed out waiting for the user.
   case userTimeout = 5
+  /// The user opted out of passkeys in the provider.
   case userOptedOut = 6
+  /// The app lacks a permission the request needs.
   case insufficientPermissions = 7
+  /// The request was rejected for security reasons, such as a wrong `rpId`.
   case securityViolation = 8
+  /// The provider did not allow the request.
   case notAllowed = 9
+  /// The app is not associated with the `rpId` domain.
   case domainNotAssociated = 10
+  /// There is no passkey or password to sign in with.
   case noCredentialsAvailable = 11
+  /// The credential was not found.
   case credentialNotFound = 12
+  /// The credential is not valid. Reserved, not raised.
   case invalidCredential = 13
+  /// The credential already exists. Reserved, not raised; see [excludeCredentialsMatch].
   case credentialAlreadyExists = 14
+  /// The platform returned an incomplete or unreadable response.
   case invalidResponse = 15
+  /// The request was not handled or could not be shown.
   case notHandled = 16
+  /// The authorization request failed.
   case failed = 17
+  /// This platform or OS version does not have the feature.
   case platformNotSupported = 18
+  /// This request was rejected, for example while another one is in progress.
   case operationNotSupported = 19
+  /// A system condition stopped the request.
   case systemError = 20
+  /// A network failure stopped the request.
   case networkError = 21
+  /// Another WebAuthn DOM error on Android.
   case domError = 22
+  /// Another WebAuthn error on web.
   case webauthnError = 23
+  /// Attestation failed. Reserved, not raised.
   case attestationError = 24
+  /// A credential in `excludeCredentials` already exists.
   case excludeCredentialsMatch = 25
+  /// iOS and macOS returned a credential type that was not requested.
   case unexpectedAuthorizationResponse = 26
+  /// An unclassified system error on iOS or macOS.
   case wkErrorDomain = 27
+  /// The platform reported an unknown error.
   case unknownError = 28
+  /// An unexpected exception on Android.
   case unexpectedError = 29
   /// A conditional (opportunistic) create finished without creating a passkey
   /// and without showing any UI. Callers should ignore it.

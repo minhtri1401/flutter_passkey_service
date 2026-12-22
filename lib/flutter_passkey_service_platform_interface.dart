@@ -3,6 +3,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'flutter_passkey_service_method_channel.dart';
 import 'pigeons/messages.g.dart';
 
+/// The interface each platform implementation of the plugin extends.
 abstract class FlutterPasskeyServicePlatform extends PlatformInterface {
   /// Constructs a FlutterPasskeyServicePlatform.
   FlutterPasskeyServicePlatform() : super(token: _token);
@@ -25,6 +26,7 @@ abstract class FlutterPasskeyServicePlatform extends PlatformInterface {
     _instance = instance;
   }
 
+  /// Returns a string that describes the platform version.
   Future<String?> getPlatformVersion() {
     throw UnimplementedError('platformVersion() has not been implemented.');
   }

@@ -80,35 +80,65 @@ class FlutterError (
 
 /** Predefined error types for consistent error handling across platforms */
 enum class PasskeyErrorType(val raw: Int) {
+  /** A parameter is missing or not accepted. */
   INVALID_PARAMETERS(0),
+  /** A required field is missing. Reserved, not raised. */
   MISSING_REQUIRED_FIELD(1),
+  /** A value could not be decoded or has the wrong format. */
   INVALID_FORMAT(2),
+  /** The challenge is not valid base64url. */
   DECODING_CHALLENGE(3),
+  /** The user dismissed or cancelled the request. */
   USER_CANCELLED(4),
+  /** The request timed out waiting for the user. */
   USER_TIMEOUT(5),
+  /** The user opted out of passkeys in the provider. */
   USER_OPTED_OUT(6),
+  /** The app lacks a permission the request needs. */
   INSUFFICIENT_PERMISSIONS(7),
+  /** The request was rejected for security reasons, such as a wrong `rpId`. */
   SECURITY_VIOLATION(8),
+  /** The provider did not allow the request. */
   NOT_ALLOWED(9),
+  /** The app is not associated with the `rpId` domain. */
   DOMAIN_NOT_ASSOCIATED(10),
+  /** There is no passkey or password to sign in with. */
   NO_CREDENTIALS_AVAILABLE(11),
+  /** The credential was not found. */
   CREDENTIAL_NOT_FOUND(12),
+  /** The credential is not valid. Reserved, not raised. */
   INVALID_CREDENTIAL(13),
+  /** The credential already exists. Reserved, not raised; see [excludeCredentialsMatch]. */
   CREDENTIAL_ALREADY_EXISTS(14),
+  /** The platform returned an incomplete or unreadable response. */
   INVALID_RESPONSE(15),
+  /** The request was not handled or could not be shown. */
   NOT_HANDLED(16),
+  /** The authorization request failed. */
   FAILED(17),
+  /** This platform or OS version does not have the feature. */
   PLATFORM_NOT_SUPPORTED(18),
+  /** This request was rejected, for example while another one is in progress. */
   OPERATION_NOT_SUPPORTED(19),
+  /** A system condition stopped the request. */
   SYSTEM_ERROR(20),
+  /** A network failure stopped the request. */
   NETWORK_ERROR(21),
+  /** Another WebAuthn DOM error on Android. */
   DOM_ERROR(22),
+  /** Another WebAuthn error on web. */
   WEBAUTHN_ERROR(23),
+  /** Attestation failed. Reserved, not raised. */
   ATTESTATION_ERROR(24),
+  /** A credential in `excludeCredentials` already exists. */
   EXCLUDE_CREDENTIALS_MATCH(25),
+  /** iOS and macOS returned a credential type that was not requested. */
   UNEXPECTED_AUTHORIZATION_RESPONSE(26),
+  /** An unclassified system error on iOS or macOS. */
   WK_ERROR_DOMAIN(27),
+  /** The platform reported an unknown error. */
   UNKNOWN_ERROR(28),
+  /** An unexpected exception on Android. */
   UNEXPECTED_ERROR(29),
   /**
    * A conditional (opportunistic) create finished without creating a passkey

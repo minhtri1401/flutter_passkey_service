@@ -11,6 +11,7 @@ sealed class SignInResult {
 
 /// The user signed in with a passkey.
 final class PasskeySignInResult extends SignInResult {
+  /// Creates a result for a passkey sign-in.
   const PasskeySignInResult(this.credential);
 
   /// The authentication response, the same shape that `authenticate` returns.
@@ -22,6 +23,7 @@ final class PasskeySignInResult extends SignInResult {
 /// The password is returned in plain text so the app can send it to its own
 /// server. Do not log or persist it. [toString] never includes it.
 final class PasswordSignInResult extends SignInResult {
+  /// Creates a result for a saved-password sign-in.
   const PasswordSignInResult({required this.username, required this.password});
 
   /// The saved account username.

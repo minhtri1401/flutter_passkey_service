@@ -51,35 +51,65 @@ bool _deepEquals(Object? a, Object? b) {
 
 /// Predefined error types for consistent error handling across platforms
 enum PasskeyErrorType {
+  /// A parameter is missing or not accepted.
   invalidParameters,
+  /// A required field is missing. Reserved, not raised.
   missingRequiredField,
+  /// A value could not be decoded or has the wrong format.
   invalidFormat,
+  /// The challenge is not valid base64url.
   decodingChallenge,
+  /// The user dismissed or cancelled the request.
   userCancelled,
+  /// The request timed out waiting for the user.
   userTimeout,
+  /// The user opted out of passkeys in the provider.
   userOptedOut,
+  /// The app lacks a permission the request needs.
   insufficientPermissions,
+  /// The request was rejected for security reasons, such as a wrong `rpId`.
   securityViolation,
+  /// The provider did not allow the request.
   notAllowed,
+  /// The app is not associated with the `rpId` domain.
   domainNotAssociated,
+  /// There is no passkey or password to sign in with.
   noCredentialsAvailable,
+  /// The credential was not found.
   credentialNotFound,
+  /// The credential is not valid. Reserved, not raised.
   invalidCredential,
+  /// The credential already exists. Reserved, not raised; see [excludeCredentialsMatch].
   credentialAlreadyExists,
+  /// The platform returned an incomplete or unreadable response.
   invalidResponse,
+  /// The request was not handled or could not be shown.
   notHandled,
+  /// The authorization request failed.
   failed,
+  /// This platform or OS version does not have the feature.
   platformNotSupported,
+  /// This request was rejected, for example while another one is in progress.
   operationNotSupported,
+  /// A system condition stopped the request.
   systemError,
+  /// A network failure stopped the request.
   networkError,
+  /// Another WebAuthn DOM error on Android.
   domError,
+  /// Another WebAuthn error on web.
   webauthnError,
+  /// Attestation failed. Reserved, not raised.
   attestationError,
+  /// A credential in `excludeCredentials` already exists.
   excludeCredentialsMatch,
+  /// iOS and macOS returned a credential type that was not requested.
   unexpectedAuthorizationResponse,
+  /// An unclassified system error on iOS or macOS.
   wkErrorDomain,
+  /// The platform reported an unknown error.
   unknownError,
+  /// An unexpected exception on Android.
   unexpectedError,
   /// A conditional (opportunistic) create finished without creating a passkey
   /// and without showing any UI. Callers should ignore it.

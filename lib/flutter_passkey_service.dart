@@ -316,7 +316,7 @@ class FlutterPasskeyService {
   /// [userId] must be the base64url encoding of the user handle bytes (WebAuthn `user.id`); it is decoded to bytes on every platform.
   /// Recommended KEK Derivation Flow:
   /// 1. Register a new passkey with [enablePrf] = true.
-  /// 2. Check the [RegisterResponseData.clientExtensionResults.prf.enabled] flag to verify PRF support.
+  /// 2. Check the [CreatePasskeyResponseData.clientExtensionResults] `prf.enabled` flag to verify PRF support.
   /// 3. Upon future authentications, construct a salt and pass it via PRF extension inputs.
   /// 4. Extract the derived base64 array as a symmetric Key Encryption Key (KEK) via [AuthPasskeyExtensionResult].
   static RegisterGenerateOptionData createRegistrationOptions({
