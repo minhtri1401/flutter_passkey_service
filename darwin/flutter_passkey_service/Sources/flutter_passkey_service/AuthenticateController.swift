@@ -37,56 +37,61 @@ class AuthenticateController: NSObject, ASAuthorizationControllerDelegate, ASAut
         }
     }
     
+    /// Maps a platform or security-key assertion to the response shared by `authenticate` and `signIn`.
+    static func assertionResponse(from r: ASAuthorizationPublicKeyCredentialAssertion) -> GetPasskeyAuthenticationResponseData {
+        var prfOutput: PrfExtensionOutput? = nil
+        if #available(iOS 18.0, macOS 15.0, *) {
+            if let platformAssertion = r as? ASAuthorizationPlatformPublicKeyCredentialAssertion, let prfResult = platformAssertion.prf {
+                prfOutput = PrfExtensionOutput(enabled: nil, results: [:])
+                prfOutput?.results?["first"] = prfResult.first.withUnsafeBytes { Data($0) }.toBase64URL()
+                if let second = prfResult.second {
+                    prfOutput?.results?["second"] = second.withUnsafeBytes { Data($0) }.toBase64URL()
+                }
+            }
+        }
+
+        var largeBlobOutput: LargeBlobExtensionAuthOutput? = nil
+        if #available(iOS 17.0, macOS 14.0, *) {
+            if let platformAssertion = r as? ASAuthorizationPlatformPublicKeyCredentialAssertion,
+               let largeBlobResult = platformAssertion.largeBlob {
+                switch largeBlobResult.result {
+                case .read(data: let data):
+                    let blobData: FlutterStandardTypedData? = data.map { FlutterStandardTypedData(bytes: $0) }
+                    largeBlobOutput = LargeBlobExtensionAuthOutput(
+                        blob: blobData,
+                        written: nil
+                    )
+                case .write(success: let success):
+                    largeBlobOutput = LargeBlobExtensionAuthOutput(
+                        blob: nil,
+                        written: success
+                    )
+                @unknown default:
+                    break
+                }
+            }
+        }
+
+        let response = GetPasskeyAuthenticationResponseData(
+            authenticatorAttachment: r is ASAuthorizationSecurityKeyPublicKeyCredentialAssertion ? "cross-platform" : "platform", id: r.credentialID.toBase64URL(),
+            rawId: r.credentialID.toBase64URL(),
+            response: GetPasskeyAuthenticationResponse(
+                clientDataJSON: r.rawClientDataJSON.toBase64URL(),
+                authenticatorData: r.rawAuthenticatorData.toBase64URL(),
+                signature: r.signature.toBase64URL(),
+                userHandle: r.userID?.toBase64URL()
+            ),
+            type: "public-key",
+            clientExtensionResults: AuthPasskeyExtensionResult(appid: nil, prf: prfOutput, largeBlob: largeBlobOutput),
+            username: ""
+        )
+        return response
+    }
+
     func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
         switch authorization.credential {
         case let r as ASAuthorizationPublicKeyCredentialAssertion:
-            var prfOutput: PrfExtensionOutput? = nil
-            if #available(iOS 18.0, macOS 15.0, *) {
-                if let platformAssertion = r as? ASAuthorizationPlatformPublicKeyCredentialAssertion, let prfResult = platformAssertion.prf {
-                    prfOutput = PrfExtensionOutput(enabled: nil, results: [:])
-                    prfOutput?.results?["first"] = prfResult.first.withUnsafeBytes { Data($0) }.toBase64URL()
-                    if let second = prfResult.second {
-                        prfOutput?.results?["second"] = second.withUnsafeBytes { Data($0) }.toBase64URL()
-                    }
-                }
-            }
-
-            var largeBlobOutput: LargeBlobExtensionAuthOutput? = nil
-            if #available(iOS 17.0, macOS 14.0, *) {
-                if let platformAssertion = r as? ASAuthorizationPlatformPublicKeyCredentialAssertion,
-                   let largeBlobResult = platformAssertion.largeBlob {
-                    switch largeBlobResult.result {
-                    case .read(data: let data):
-                        let blobData: FlutterStandardTypedData? = data.map { FlutterStandardTypedData(bytes: $0) }
-                        largeBlobOutput = LargeBlobExtensionAuthOutput(
-                            blob: blobData,
-                            written: nil
-                        )
-                    case .write(success: let success):
-                        largeBlobOutput = LargeBlobExtensionAuthOutput(
-                            blob: nil,
-                            written: success
-                        )
-                    @unknown default:
-                        break
-                    }
-                }
-            }
-
-            let response = GetPasskeyAuthenticationResponseData(
-                authenticatorAttachment: r is ASAuthorizationSecurityKeyPublicKeyCredentialAssertion ? "cross-platform" : "platform", id: r.credentialID.toBase64URL(),
-                rawId: r.credentialID.toBase64URL(),
-                response: GetPasskeyAuthenticationResponse(
-                    clientDataJSON: r.rawClientDataJSON.toBase64URL(),
-                    authenticatorData: r.rawAuthenticatorData.toBase64URL(),
-                    signature: r.signature.toBase64URL(),
-                    userHandle: r.userID?.toBase64URL()
-                ),
-                type: "public-key",
-                clientExtensionResults: AuthPasskeyExtensionResult(appid: nil, prf: prfOutput, largeBlob: largeBlobOutput),
-                username: ""
-            )
-            completion?(.success(response))
+            completion?(.success(AuthenticateController.assertionResponse(from: r)))
             break
         default:
             let passkeyError = PasskeyException(

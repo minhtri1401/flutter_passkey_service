@@ -35,6 +35,12 @@ protocol PasskeyAuthService {
     /// Starts a conditional (background) registration. Requires iOS 18 / macOS 15; below that it
     /// completes with `platformNotSupported` and shows no UI.
     func registerConditionally(option: RegisterGenerateOptionData, completion: @escaping (Result<CreatePasskeyResponseData, Error>) -> Void)
+
+    /// Combined passkey / saved-password sign-in in one system sheet. Modal.
+    func signIn(passkey: AuthGenerateOptionResponseData?, password: Bool, completion: @escaping (Result<SignInResponse, Error>) -> Void)
+
+    /// Saves a password via `ASCredentialDataManager` (iOS 26.2+ only). Modal.
+    func savePassword(request: SavePasswordRequest, completion: @escaping (Result<Void, Error>) -> Void)
 }
 
 
@@ -43,6 +49,7 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
     private let window: ASPresentationAnchor
     private var registerController: RegisterController? = nil
     private var authenController: AuthenticateController? = nil
+    private var signInController: SignInController? = nil
     private var conditionalController: RegisterController? = nil
     /// Completes the pending background request with NOT_PERFORMED and frees its slot.
     private var forceCompleteBackground: (() -> Void)? = nil
@@ -67,29 +74,12 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
             return
         }
 
-        let kinds = assertionKinds(
-            hints: normalizedStrings(request.hints),
-            allowTransports: request.allowCredentials.flatMap { $0.transports ?? [] }
-        )
-        var requests: [ASAuthorizationRequest] = []
-        for kind in kinds {
-            switch kind {
-            case .platform:
-                let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: request.rpId)
-                let assertion = provider.createCredentialAssertionRequest(challenge: challenge)
-                assertion.allowedCredentials = parseCredentials(credentialIDs: request.allowCredentials.map { $0.id })
-                if let uv = userVerificationPreference(from: request.userVerification) {
-                    assertion.userVerificationPreference = uv
-                }
-                guard applyPrfAssertionInput(request.extensions?.prf, to: assertion) else {
-                    finish(.failure(pigeonError(invalidPrfEvalError())))
-                    return
-                }
-                applyLargeBlobAssertionInput(request.extensions?.largeBlob, to: assertion)
-                requests.append(assertion)
-            case .securityKey:
-                requests.append(makeSecurityKeyAssertionRequest(request, challenge: challenge))
-            }
+        let requests: [ASAuthorizationRequest]
+        switch makeAssertionRequests(request, challenge: challenge) {
+        case .success(let built): requests = built
+        case .failure(let e):
+            finish(.failure(e))
+            return
         }
 
         let preferImmediate = request.preferImmediatelyAvailableCredentials ?? false
@@ -182,6 +172,122 @@ class PasskeyAuthServiceImpl: PasskeyAuthService {
         conditionalController = controller
         // Conditional create is platform-only and ignores hints / authenticatorAttachment.
         controller.run(requests: [request])
+    }
+
+    func signIn(passkey: AuthGenerateOptionResponseData?, password: Bool, completion: @escaping (Result<SignInResponse, Error>) -> Void) {
+        let inputs = passkey.map {
+            SignInPasskeyInputs(
+                hints: normalizedStrings($0.hints),
+                allowTransports: $0.allowCredentials.flatMap { $0.transports ?? [] }
+            )
+        }
+        guard signInRequestKinds(passkey: inputs, password: password) != nil else {
+            completion(.failure(pigeonError(PasskeyException(
+                errorType: .invalidParameters,
+                message: "signIn needs a passkey request, a password request, or both",
+                details: "passkey is null and password is false"
+            ))))
+            return
+        }
+        guard beginModalOperation() else {
+            completion(.failure(pigeonError(operationInProgressError())))
+            return
+        }
+        let finish = wrapCompletion(completion, finishing: { me in
+            me.slots.finishModal()
+            me.signInController = nil
+        })
+
+        var requests: [ASAuthorizationRequest] = []
+        if password {
+            requests.append(ASAuthorizationPasswordProvider().createRequest())
+        }
+        if let passkey = passkey {
+            guard let challenge = Data.fromBase64Url(passkey.challenge), !challenge.isEmpty else {
+                finish(.failure(pigeonError(convertCustomError(.decodingChallenge))))
+                return
+            }
+            switch makeAssertionRequests(passkey, challenge: challenge) {
+            case .success(let built): requests += built
+            case .failure(let e):
+                finish(.failure(e))
+                return
+            }
+        }
+        let controller = SignInController(
+            window: window,
+            preferImmediatelyAvailableCredentials: passkey?.preferImmediatelyAvailableCredentials ?? false,
+            completion: finish
+        )
+        signInController = controller
+        controller.run(requests: requests)
+    }
+
+    func savePassword(request: SavePasswordRequest, completion: @escaping (Result<Void, Error>) -> Void) {
+        #if os(iOS)
+        guard #available(iOS 26.2, *) else {
+            completion(.failure(pigeonError(savePasswordNotSupportedError())))
+            return
+        }
+        guard beginModalOperation() else {
+            completion(.failure(pigeonError(operationInProgressError())))
+            return
+        }
+        let finish = wrapCompletion(completion, finishing: { $0.slots.finishModal() })
+        let window = self.window
+        Task { @MainActor in
+            do {
+                try await ASCredentialDataManager().save(
+                    password: ASPasswordCredential(user: request.username, password: request.password),
+                    for: ASAutoFillURLScope(host: request.domain),
+                    title: request.title,
+                    anchor: window
+                )
+                finish(.success(()))
+            } catch {
+                // Never put the password in the error.
+                finish(.failure(pigeonError(convertAuthorizationError(error, preferImmediatelyAvailableCredentials: false))))
+            }
+        }
+        #else
+        completion(.failure(pigeonError(savePasswordNotSupportedError())))
+        #endif
+    }
+
+    private func savePasswordNotSupportedError() -> PasskeyException {
+        PasskeyException(
+            errorType: .platformNotSupported,
+            message: "Saving a password requires iOS 26.2",
+            details: "savePassword is not available on this OS version"
+        )
+    }
+
+    /// Builds the assertion requests (platform and/or security key) shared by `authenticate` and `signIn`.
+    private func makeAssertionRequests(_ request: AuthGenerateOptionResponseData, challenge: Data) -> Result<[ASAuthorizationRequest], PigeonError> {
+        let kinds = assertionKinds(
+            hints: normalizedStrings(request.hints),
+            allowTransports: request.allowCredentials.flatMap { $0.transports ?? [] }
+        )
+        var requests: [ASAuthorizationRequest] = []
+        for kind in kinds {
+            switch kind {
+            case .platform:
+                let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: request.rpId)
+                let assertion = provider.createCredentialAssertionRequest(challenge: challenge)
+                assertion.allowedCredentials = parseCredentials(credentialIDs: request.allowCredentials.map { $0.id })
+                if let uv = userVerificationPreference(from: request.userVerification) {
+                    assertion.userVerificationPreference = uv
+                }
+                guard applyPrfAssertionInput(request.extensions?.prf, to: assertion) else {
+                    return .failure(pigeonError(invalidPrfEvalError()))
+                }
+                applyLargeBlobAssertionInput(request.extensions?.largeBlob, to: assertion)
+                requests.append(assertion)
+            case .securityKey:
+                requests.append(makeSecurityKeyAssertionRequest(request, challenge: challenge))
+            }
+        }
+        return .success(requests)
     }
 
     /// Validates `option` and builds the platform registration request shared by modal and

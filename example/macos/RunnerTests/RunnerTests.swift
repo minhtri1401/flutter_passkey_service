@@ -223,4 +223,46 @@ class RunnerTests: XCTestCase {
     }
   }
 
+  // MARK: Password sign-in / save (P4.4)
+
+  func testSignInRequestKinds() {
+    XCTAssertEqual(signInRequestKinds(passkey: nil, password: true), [.password])
+    XCTAssertEqual(signInRequestKinds(passkey: SignInPasskeyInputs(hints: [], allowTransports: []), password: false), [.assertion(.platform)])
+    XCTAssertEqual(signInRequestKinds(passkey: SignInPasskeyInputs(hints: [], allowTransports: []), password: true), [.password, .assertion(.platform)])
+    XCTAssertEqual(
+      signInRequestKinds(passkey: SignInPasskeyInputs(hints: ["security-key"], allowTransports: []), password: false),
+      [.assertion(.securityKey)])
+    XCTAssertEqual(
+      signInRequestKinds(passkey: SignInPasskeyInputs(hints: ["security-key", "client-device"], allowTransports: []), password: true),
+      [.password, .assertion(.platform), .assertion(.securityKey)])
+    XCTAssertEqual(
+      signInRequestKinds(passkey: SignInPasskeyInputs(hints: [], allowTransports: ["usb"]), password: false),
+      [.assertion(.platform), .assertion(.securityKey)])
+    XCTAssertNil(signInRequestKinds(passkey: nil, password: false))
+  }
+
+  func testSignInRequestKindsMatchAuthenticateKinds() {
+    let inputs = SignInPasskeyInputs(hints: ["hybrid"], allowTransports: ["nfc"])
+    let expected = assertionKinds(hints: inputs.hints, allowTransports: inputs.allowTransports).map { SignInRequestKind.assertion($0) }
+    XCTAssertEqual(signInRequestKinds(passkey: inputs, password: false), expected)
+  }
+
+  func testPasswordCredentialMapping() {
+    let cred = ASPasswordCredential(user: "u", password: "p")
+    XCTAssertEqual(passwordCredentialData(cred), PasswordCredentialData(username: "u", password: "p"))
+    XCTAssertEqual(passwordCredentialData(user: "u", password: "p"), PasswordCredentialData(username: "u", password: "p"))
+  }
+
+  func testSavePasswordSupport() {
+    func os(_ major: Int, _ minor: Int) -> OperatingSystemVersion {
+      OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0)
+    }
+    XCTAssertTrue(savePasswordSupported(os: os(26, 2), isMacOS: false))
+    XCTAssertTrue(savePasswordSupported(os: os(27, 0), isMacOS: false))
+    XCTAssertFalse(savePasswordSupported(os: os(26, 1), isMacOS: false))
+    XCTAssertFalse(savePasswordSupported(os: os(18, 0), isMacOS: false))
+    XCTAssertFalse(savePasswordSupported(os: os(26, 2), isMacOS: true))
+    XCTAssertFalse(savePasswordSupported(os: os(15, 0), isMacOS: true))
+  }
+
 }

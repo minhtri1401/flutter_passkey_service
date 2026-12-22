@@ -110,19 +110,33 @@ class PasskeyHostApiImpl: NSObject, PasskeyHostApi {
     }
 
     func signIn(passkey: AuthGenerateOptionResponseData?, password: Bool, completion: @escaping (Result<SignInResponse, Error>) -> Void) {
-        completion(.failure(passwordNotImplementedError("signIn")))
+        guard let service = getOrCreatePasskeyService() else {
+            completion(.failure(noWindowError()))
+            return
+        }
+        service.signIn(passkey: passkey, password: password, completion: completion)
     }
 
     func savePassword(request: SavePasswordRequest, completion: @escaping (Result<Void, Error>) -> Void) {
-        completion(.failure(passwordNotImplementedError("savePassword")))
-    }
-
-    private func passwordNotImplementedError(_ method: String) -> PigeonError {
-        pigeonError(PasskeyException(
-            errorType: .platformNotSupported,
-            message: "\(method) is not implemented yet",
-            details: "\(method) is not implemented on Darwin"
-        ))
+        #if os(macOS)
+        let isMacOS = true
+        #else
+        let isMacOS = false
+        #endif
+        // Check availability first so unsupported OS versions never touch the window or take a slot.
+        guard savePasswordSupported(os: ProcessInfo.processInfo.operatingSystemVersion, isMacOS: isMacOS) else {
+            completion(.failure(pigeonError(PasskeyException(
+                errorType: .platformNotSupported,
+                message: "Saving a password requires iOS 26.2",
+                details: "savePassword is not available on this OS version"
+            ))))
+            return
+        }
+        guard let service = getOrCreatePasskeyService() else {
+            completion(.failure(noWindowError()))
+            return
+        }
+        service.savePassword(request: request, completion: completion)
     }
 
     private func notSupportedError() -> PigeonError {
