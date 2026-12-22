@@ -1,6 +1,6 @@
 # Troubleshooting flutter_passkey_service
 
-Last updated: 2026-10-03 (plugin version 0.1.0)
+Last updated: 2026-12-22 (plugin version 0.2.0)
 
 ## `domainNotAssociated` on iOS or macOS
 

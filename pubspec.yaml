@@ -1,6 +1,6 @@
 name: flutter_passkey_service
 description: "Passkey (WebAuthn / FIDO2) registration and passwordless sign-in for Flutter on iOS, macOS, Android and web, with PRF and largeBlob extension support."
-version: 0.1.0
+version: 0.2.0
 topics:
   - passkey
   - webauthn

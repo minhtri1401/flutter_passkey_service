@@ -5,7 +5,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'flutter_passkey_service'
-  s.version          = '0.1.0'
+  s.version          = '0.2.0'
   s.summary          = 'Passkey (WebAuthn) registration and authentication for Flutter on iOS and macOS.'
   s.description      = <<-DESC
 A Flutter plugin for seamless Passkey (WebAuthn) integration on iOS, macOS, and Android,

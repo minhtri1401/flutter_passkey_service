@@ -1,6 +1,6 @@
 # Signal API for flutter_passkey_service
 
-Last updated: 2026-12-22 (plugin version 0.1.0, features in Unreleased)
+Last updated: 2026-12-22 (plugin version 0.2.0)
 
 This guide covers `signalUnknownCredential`, `signalAllAcceptedCredentials` and `signalCurrentUserDetails`: when to call them, what each platform does, which errors they throw, and how to use them for key rotation.
 

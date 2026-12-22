@@ -15,7 +15,7 @@ Public API (all static on `FlutterPasskeyService`): `register`, `authenticate`, 
 - [Signal API guide](https://github.com/minhtri1401/flutter_passkey_service/blob/main/doc/guides/signal-api.md): when to call each signal method, per-platform behaviour, errors, key-rotation recipe
 - [Flutter web guide](https://github.com/minhtri1401/flutter_passkey_service/blob/main/doc/guides/web.md): https and `localhost` setup, `rpId` and origin rules, option conversion, capabilities, conditional create, error mapping, limitations
 - [Troubleshooting](https://github.com/minhtri1401/flutter_passkey_service/blob/main/doc/guides/troubleshooting.md): domain association failures, "no credentials", simulator and emulator limits, macOS entitlements, web
-- [CHANGELOG](https://github.com/minhtri1401/flutter_passkey_service/blob/main/CHANGELOG.md): release notes including the 0.1.0 breaking changes and migration steps
+- [CHANGELOG](https://github.com/minhtri1401/flutter_passkey_service/blob/main/CHANGELOG.md): release notes including the 0.2.0 and 0.1.0 breaking changes and migration steps
 
 ## Examples
 

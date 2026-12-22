@@ -1,6 +1,6 @@
 # Capabilities, conditional upgrade and security keys for flutter_passkey_service
 
-Last updated: 2026-12-21 (plugin version 0.1.0, features in Unreleased)
+Last updated: 2026-12-22 (plugin version 0.2.0)
 
 This guide covers `getClientCapabilities()`, `registerConditionally()`, the `hints` parameter and how security keys are offered on Apple platforms.
 

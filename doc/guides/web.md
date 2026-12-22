@@ -1,6 +1,6 @@
 # Flutter web support for flutter_passkey_service
 
-Last updated: 2026-12-22 (plugin version 0.1.0, features in Unreleased)
+Last updated: 2026-12-22 (plugin version 0.2.0)
 
 This guide covers running `flutter_passkey_service` in a Flutter web app: setup, `rpId` and origin rules, how options and responses are converted, capabilities, conditional create, error mapping and limitations. The Dart API and the Pigeon data types are the same as on mobile.
 

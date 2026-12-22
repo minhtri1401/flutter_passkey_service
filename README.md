@@ -6,7 +6,7 @@
 
 **flutter_passkey_service** is an open-source Flutter plugin that adds passkey registration and sign-in (WebAuthn / FIDO2) to iOS, macOS, Android and Flutter web apps. It wraps Apple's `AuthenticationServices`, Android's `CredentialManager` and the browser's WebAuthn API behind one type-safe Dart API, works with any WebAuthn server, and supports the PRF and largeBlob extensions for key derivation and on-credential storage.
 
-Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
+Last updated: 2026-12-22 · Current version: 0.2.0 · License: MIT
 
 ### At a glance
 
@@ -88,7 +88,7 @@ Add `flutter_passkey_service` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  flutter_passkey_service: ^0.1.0
+  flutter_passkey_service: ^0.2.0
 ```
 
 Run:

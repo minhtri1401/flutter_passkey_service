@@ -1,6 +1,6 @@
 # Passwords and passkey migration for flutter_passkey_service
 
-Last updated: 2026-12-22 (plugin version 0.1.0, features in Unreleased)
+Last updated: 2026-12-22 (plugin version 0.2.0)
 
 This guide covers `signIn`, `savePassword` and how to move users from passwords to passkeys: what each call does, which platforms support it, and which errors it throws.
 

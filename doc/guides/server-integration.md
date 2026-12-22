@@ -1,6 +1,6 @@
 # Server integration guide for flutter_passkey_service
 
-Last updated: 2026-10-03 (plugin version 0.1.0)
+Last updated: 2026-12-22 (plugin version 0.2.0)
 
 `flutter_passkey_service` handles only the client half of WebAuthn. Your server (the relying party) must generate challenges, store public keys and verify every response. The plugin is backend-agnostic: it works with any library that speaks the W3C WebAuthn JSON format, for example SimpleWebAuthn (Node), webauthn4j (Java), py_webauthn (Python), go-webauthn (Go), web-authn (Ruby) or Corbado, Hanko, Passage and similar hosted services.
 
