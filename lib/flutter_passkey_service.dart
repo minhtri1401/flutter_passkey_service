@@ -18,7 +18,9 @@ class FlutterPasskeyService {
   static Future<CreatePasskeyResponseData> register(
     RegisterGenerateOptionData options,
   ) async {
-    return FlutterPasskeyServicePlatform.instance.register(options);
+    return FlutterPasskeyServicePlatform.instance.register(
+      _unpadRegistration(options),
+    );
   }
 
   /// Authenticates the user with an existing passkey
@@ -30,7 +32,9 @@ class FlutterPasskeyService {
   static Future<GetPasskeyAuthenticationResponseData> authenticate(
     AuthGenerateOptionResponseData request,
   ) async {
-    return FlutterPasskeyServicePlatform.instance.authenticate(request);
+    return FlutterPasskeyServicePlatform.instance.authenticate(
+      _unpadAuthentication(request),
+    );
   }
 
   /// Shows one sheet offering saved passwords and passkeys, and returns the
@@ -59,7 +63,7 @@ class FlutterPasskeyService {
       );
     }
     final response = await FlutterPasskeyServicePlatform.instance.signIn(
-      passkey: passkey,
+      passkey: passkey == null ? null : _unpadAuthentication(passkey),
       password: password,
     );
     return signInResultFromResponse(response);
@@ -133,7 +137,7 @@ class FlutterPasskeyService {
     RegisterGenerateOptionData options,
   ) async {
     return FlutterPasskeyServicePlatform.instance.registerConditionally(
-      options,
+      _unpadRegistration(options),
     );
   }
 
@@ -159,7 +163,7 @@ class FlutterPasskeyService {
     );
     return FlutterPasskeyServicePlatform.instance.signalUnknownCredential(
       rpId: rpId,
-      credentialId: credentialId,
+      credentialId: _unpad(credentialId),
     );
   }
 
@@ -192,8 +196,8 @@ class FlutterPasskeyService {
     );
     return FlutterPasskeyServicePlatform.instance.signalAllAcceptedCredentials(
       rpId: rpId,
-      userId: userId,
-      allAcceptedCredentialIds: allAcceptedCredentialIds,
+      userId: _unpad(userId),
+      allAcceptedCredentialIds: allAcceptedCredentialIds.map(_unpad).toList(),
     );
   }
 
@@ -221,10 +225,52 @@ class FlutterPasskeyService {
     _validateSignalInputs(rpId: rpId, base64UrlFields: {'userId': userId});
     return FlutterPasskeyServicePlatform.instance.signalCurrentUserDetails(
       rpId: rpId,
-      userId: userId,
+      userId: _unpad(userId),
       name: name,
       displayName: displayName,
     );
+  }
+
+  /// WebAuthn base64url is unpadded: strips trailing `=` only.
+  static String _unpad(String value) => value.replaceFirst(RegExp(r'=+$'), '');
+
+  /// Returns [options] with unpadded user and exclude-credential ids. Returns
+  /// the same instance when nothing needs stripping; never mutates [options].
+  static RegisterGenerateOptionData _unpadRegistration(
+    RegisterGenerateOptionData options,
+  ) {
+    bool padded(String id) => _unpad(id) != id;
+    if (!padded(options.user.id) &&
+        !options.excludeCredentials.any((c) => padded(c.id))) {
+      return options;
+    }
+    // encode()/decode() is shallow (nested objects are shared), so rebuild
+    // the list and the entries whose ids change.
+    final copy = RegisterGenerateOptionData.decode(options.encode());
+    copy.user = RegisterGenerateOptionUser.decode(options.user.encode())
+      ..id = _unpad(options.user.id);
+    copy.excludeCredentials = [
+      for (final c in options.excludeCredentials)
+        RegisterGenerateOptionExcludeCredential.decode(c.encode())
+          ..id = _unpad(c.id),
+    ];
+    return copy;
+  }
+
+  /// Returns [request] with unpadded allow-credential ids. Returns the same
+  /// instance when nothing needs stripping; never mutates [request].
+  static AuthGenerateOptionResponseData _unpadAuthentication(
+    AuthGenerateOptionResponseData request,
+  ) {
+    if (!request.allowCredentials.any((c) => _unpad(c.id) != c.id)) {
+      return request;
+    }
+    final copy = AuthGenerateOptionResponseData.decode(request.encode());
+    copy.allowCredentials = [
+      for (final c in request.allowCredentials)
+        AuthGenerateOptionAllowCredential.decode(c.encode())..id = _unpad(c.id),
+    ];
+    return copy;
   }
 
   /// Validates Signal API inputs before they reach the platform.

@@ -483,12 +483,131 @@ void main() {
     expect(fake.signalCalls, 0);
   });
 
-  test('signal statics accept padded base64url', () async {
+  test(
+    'signal statics accept padded base64url and forward it unpadded',
+    () async {
+      await FlutterPasskeyService.signalUnknownCredential(
+        rpId: 'example.com',
+        credentialId: 'AQ==',
+      );
+      expect(fake.unknownCredentialId, 'AQ');
+      expect(fake.signalCalls, 1);
+    },
+  );
+
+  test('signal statics reject wrong padding', () async {
+    await expectLater(
+      FlutterPasskeyService.signalUnknownCredential(
+        rpId: 'example.com',
+        credentialId: 'AQ=',
+      ),
+      throwsA(_passkeyError(PasskeyErrorType.invalidFormat, 'credentialId')),
+    );
+    expect(fake.signalCalls, 0);
+  });
+
+  test('signalAllAcceptedCredentials strips userId and every entry', () async {
+    await FlutterPasskeyService.signalAllAcceptedCredentials(
+      rpId: 'example.com',
+      userId: 'AQ==',
+      allAcceptedCredentialIds: ['AQI=', 'AQID', 'AQ=='],
+    );
+    expect(fake.allUserId, 'AQ');
+    expect(fake.allAcceptedIds, ['AQI', 'AQID', 'AQ']);
+  });
+
+  test('signalCurrentUserDetails strips userId', () async {
+    await FlutterPasskeyService.signalCurrentUserDetails(
+      rpId: 'example.com',
+      userId: 'AQ==',
+      name: 'n',
+      displayName: 'd',
+    );
+    expect(fake.detailsUserId, 'AQ');
+  });
+
+  RegisterGenerateOptionData paddedRegOptions() {
+    final o = FlutterPasskeyService.createRegistrationOptions(
+      challenge: 'c==',
+      rpName: 'rp',
+      rpId: 'example.com',
+      userId: 'AQ==',
+      username: 'u',
+      excludeCredentials: [
+        RegisterGenerateOptionExcludeCredential(
+          id: 'AQI=',
+          type: 'public-key',
+          transports: ['internal'],
+        ),
+        RegisterGenerateOptionExcludeCredential(id: 'AQID', type: 'public-key'),
+      ],
+    );
+    return o;
+  }
+
+  test(
+    'register strips padding from ids without mutating the caller',
+    () async {
+      final options = paddedRegOptions();
+      await FlutterPasskeyService.register(options);
+      final sent = fake.registerArg!;
+      expect(sent.user.id, 'AQ');
+      expect(sent.excludeCredentials.map((e) => e.id), ['AQI', 'AQID']);
+      expect(sent.excludeCredentials[0].transports, ['internal']);
+      expect(sent.challenge, 'c==');
+      expect(options.user.id, 'AQ==');
+      expect(options.excludeCredentials[0].id, 'AQI=');
+    },
+  );
+
+  test('registerConditionally strips padding from ids', () async {
+    final options = paddedRegOptions();
+    await FlutterPasskeyService.registerConditionally(options);
+    expect(fake.conditionalArg!.user.id, 'AQ');
+    expect(fake.conditionalArg!.excludeCredentials[0].id, 'AQI');
+    expect(options.user.id, 'AQ==');
+  });
+
+  AuthGenerateOptionResponseData paddedAuthOptions() =>
+      FlutterPasskeyService.createAuthenticationOptions(
+        challenge: 'c==',
+        rpId: 'example.com',
+        allowCredentials: [
+          AuthGenerateOptionAllowCredential(id: 'AQ==', type: 'public-key'),
+          AuthGenerateOptionAllowCredential(id: 'AQID', type: 'public-key'),
+        ],
+      );
+
+  test('authenticate strips padding without mutating the caller', () async {
+    final options = paddedAuthOptions();
+    await FlutterPasskeyService.authenticate(options);
+    expect(fake.authArg!.allowCredentials.map((e) => e.id), ['AQ', 'AQID']);
+    expect(fake.authArg!.challenge, 'c==');
+    expect(options.allowCredentials[0].id, 'AQ==');
+  });
+
+  test('signIn strips padding from passkey allowCredentials', () async {
+    fake.signInResponse = SignInResponse();
+    final options = paddedAuthOptions();
+    try {
+      await FlutterPasskeyService.signIn(passkey: options);
+    } catch (_) {}
+    expect(fake.signInPasskeyArg!.allowCredentials.map((e) => e.id), [
+      'AQ',
+      'AQID',
+    ]);
+    expect(options.allowCredentials[0].id, 'AQ==');
+  });
+
+  test('unpadded ids are forwarded unchanged', () async {
+    await FlutterPasskeyService.register(regOptions);
+    await FlutterPasskeyService.authenticate(authOptions);
+    expect(identical(fake.registerArg, regOptions), isTrue);
+    expect(identical(fake.authArg, authOptions), isTrue);
     await FlutterPasskeyService.signalUnknownCredential(
       rpId: 'example.com',
-      credentialId: 'AQ==',
+      credentialId: 'AQID',
     );
-    expect(fake.unknownCredentialId, 'AQ==');
-    expect(fake.signalCalls, 1);
+    expect(fake.unknownCredentialId, 'AQID');
   });
 }
