@@ -12,7 +12,7 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 
 | | |
 |---|---|
-| **What it does** | Create a passkey (`register`) and sign in with a passkey (`authenticate`) using Face ID, Touch ID, fingerprint or device PIN |
+| **What it does** | Create a passkey (`register`) and sign in with a passkey (`authenticate`) using Face ID, Touch ID, fingerprint or device PIN. Also signs in with a saved password or passkey from one sheet (`signIn`) and offers to save a password (`savePassword`) |
 | **Platforms** | iOS 16+, macOS 13+, Android API 28+ (library minSdk 23), web (secure context, browser with WebAuthn); Android build needs JDK 17+ and Flutter 3.44+ |
 | **Not supported** | Windows, Linux, conditional get / passkey autofill (not in 0.2.0) |
 | **Backend** | Any WebAuthn relying-party server (SimpleWebAuthn, webauthn4j, py_webauthn, go-webauthn, Corbado, Hanko, ...) |
@@ -41,6 +41,7 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
   - [Conditional passkey upgrade](#7-conditional-passkey-upgrade)
   - [Security keys](#8-security-keys)
   - [Signal API](#9-signal-api)
+  - [Passwords](#10-passwords)
 - [Advanced Usage](#️-advanced-usage)
 - [How it compares](#how-it-compares)
 - [FAQ](#faq)
@@ -61,6 +62,7 @@ Last updated: 2026-10-03 · Current version: 0.1.0 · License: MIT
 - **Client Capabilities**: `getClientCapabilities()` reports which passkey features the device exposes, without showing UI.
 - **Conditional Passkey Upgrade**: `registerConditionally()` offers a passkey right after a password sign-in (iOS 18+ / macOS 15+ / Android, and browsers that report `conditionalCreate`).
 - **Security Keys on Apple**: hardware security keys are offered on iOS and macOS through `authenticatorAttachment` and `hints`. On web the browser decides which authenticators to show.
+- **Passwords**: `signIn()` shows one system sheet with saved passwords and passkeys; `savePassword()` offers to save a password to the platform password manager (support varies by platform, see [Passwords](#10-passwords)).
 - **Signal API**: `signalUnknownCredential`, `signalAllAcceptedCredentials` and `signalCurrentUserDetails` hint to the credential manager which passkeys your server still accepts (iOS/macOS 26.0+, Android, browsers that expose `PublicKeyCredential.signal*`).
 - **Type-Safe API**: Reliable Flutter-to-native communication generated with Pigeon.
 - **JSON Serialization**: Easy conversion to and from server JSON responses.
@@ -417,6 +419,52 @@ await FlutterPasskeyService.signalCurrentUserDetails(
 
 Needs iOS/macOS 26.0+ (older throws `platformNotSupported`), Android via Credential Manager (provider-dependent), or a browser that exposes `PublicKeyCredential.signal*`. An incomplete `allAcceptedCredentialIds` list can hide valid passkeys. See the [Signal API guide](./doc/guides/signal-api.md), including the key-rotation recipe.
 
+### 10. Passwords
+
+`signIn()` shows one system sheet that offers saved passwords and passkeys, and returns whichever the user picks. `authenticate()` stays passkey-only.
+
+```dart
+final options = FlutterPasskeyService.createAuthenticationOptionsFromJson(serverJson);
+
+try {
+  final result = await FlutterPasskeyService.signIn(passkey: options);
+  switch (result) {
+    case PasskeySignInResult(:final credential):
+      // Send the assertion to your server, as with authenticate().
+      await verifyOnServer(credential);
+    case PasswordSignInResult(:final username, :final password):
+      // Send to your own login endpoint. Do not log or persist the password.
+      await loginWithPassword(username, password);
+  }
+} on PasskeyException catch (e) {
+  // userCancelled and noCredentialsAvailable are expected outcomes.
+}
+```
+
+Pass `password: false` for a passkey-only sheet, or omit `passkey` for passwords only. Omitting `passkey` and passing `password: false` throws `invalidParameters`.
+
+After a form login, offer to save the password:
+
+```dart
+await FlutterPasskeyService.savePassword(
+  username: 'user@example.com',
+  password: password,
+  domain: 'example.com',
+  title: 'Example', // optional
+);
+```
+
+`signIn` and `savePassword` are modal: a pending `registerConditionally()` is cancelled and completes with `conditionalCreateNotPerformed`.
+
+| | `signIn` | `savePassword` |
+|---|---|---|
+| Android | Password and passkey options in one Credential Manager request | Credential Manager password create request; `domain` and `title` are ignored. Needs a password provider such as Google Password Manager |
+| iOS | Password and passkey in one controller, iOS 16+ | iOS 26.2+ only; `domain` becomes the `ASAutoFillURLScope` host. Below 26.2: `platformNotSupported`, no fallback |
+| macOS | Same as iOS, macOS 13+ | `platformNotSupported` (API unavailable on macOS) |
+| Web | Passkey only; `password` is ignored; without `passkey` it throws `platformNotSupported`. The browser `PasswordCredential` API is not used | `platformNotSupported` |
+
+`getClientCapabilities()` reports this through `passwordSignIn` and `passwordSave`. The system only offers saved credentials for your domain when the same [domain verification](#-domain-verification-setup) as passkeys is in place (`webcredentials` on Apple, Digital Asset Links on Android). See the [Passwords guide](./doc/guides/passwords.md) for the password-to-passkey migration flow.
+
 ## How it compares
 
 Facts below were checked against each package's pub.dev page on 2026-10-03. Verify before choosing; both projects move quickly.
@@ -476,6 +524,9 @@ Conditional create, yes: `registerConditionally()` upgrades a password sign-in t
 **How do I keep passkeys in sync with my server?**
 Use the Signal API: `signalAllAcceptedCredentials` after the server changes a user's credentials, `signalUnknownCredential` after a sign-in with an id the server does not know, and `signalCurrentUserDetails` after a name change. For key rotation, register the new passkey, let the server store it and delete the old one, then pass every remaining id to `signalAllAcceptedCredentials`. See the [Signal API guide](./doc/guides/signal-api.md).
 
+**Can it also handle passwords?**
+Yes, in a limited way. `signIn()` offers saved passwords and passkeys in one system sheet on Android, iOS and macOS, and `savePassword()` offers to save a password on Android and on iOS 26.2+. Web is passkey-only for `signIn` and does not support `savePassword`. The plugin returns the credentials to your app; verifying them is up to your server. See [Passwords](#10-passwords) and the [Passwords guide](./doc/guides/passwords.md).
+
 **How is this different from local_auth?**
 `local_auth` shows a biometric prompt and returns a boolean; nothing is sent to a server. `flutter_passkey_service` produces a signed WebAuthn assertion that your server verifies, so it replaces the password rather than guarding the UI.
 
@@ -487,6 +538,7 @@ Use the Signal API: `signalAllAcceptedCredentials` after the server changes a us
 - [Error reference](./doc/guides/error-reference.md): every `PasskeyErrorType` value, which platform raises it, and what to do.
 - [Server integration](./doc/guides/server-integration.md): JSON shapes, base64url rules, user handle and origin handling.
 - [Capabilities and security keys](./doc/guides/capabilities-and-security-keys.md): `getClientCapabilities()` per platform, the conditional upgrade flow, security-key and `hints` rules.
+- [Passwords](./doc/guides/passwords.md): `signIn`, `savePassword` and moving users from passwords to passkeys.
 - [Signal API](./doc/guides/signal-api.md): when to call each signal method, per-platform behaviour, errors and the key-rotation recipe.
 - [Flutter web](./doc/guides/web.md): setup, `rpId` and origin rules, option conversion, capabilities, conditional create, error mapping and limitations.
 - [Troubleshooting](./doc/guides/troubleshooting.md): domain association, "no credentials", emulators, macOS entitlements, web.

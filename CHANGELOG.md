@@ -24,6 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Security key support on iOS and macOS, driven by `authenticatorAttachment` and `hints`. PRF and largeBlob are not applied to security keys.
 - New guide `doc/guides/capabilities-and-security-keys.md`.
 - Signal API: `FlutterPasskeyService.signalUnknownCredential`, `signalAllAcceptedCredentials` and `signalCurrentUserDetails` hint to the credential manager which passkeys the server still accepts. Android uses `CredentialManager.signalCredentialState`; iOS/macOS 26.0+ use `ASCredentialUpdater` (26.0-26.1) or `ASCredentialDataManager` (26.2+); web uses `PublicKeyCredential.signal*` when the browser exposes it. Success only means the request was well-formed. `displayName` is ignored on Apple platforms. Ids are validated as base64url in Dart. New guide `doc/guides/signal-api.md` with a key-rotation recipe.
+- `FlutterPasskeyService.signIn({passkey, password = true})` shows one system sheet with saved passwords and passkeys and returns a sealed `SignInResult` (`PasskeySignInResult` or `PasswordSignInResult`). `authenticate` stays passkey-only. On web `signIn` is passkey-only.
+- `FlutterPasskeyService.savePassword({username, password, domain, title})` offers to save a password: Android Credential Manager, iOS 26.2+; `platformNotSupported` on older iOS, macOS and web.
+- New guide `doc/guides/passwords.md` for password-to-passkey migration.
+
+### Fixed
+- base64url credential ids and user handles given with `=` padding are stripped of the padding before they reach the platform (signals, `user.id`, exclude and allow credential ids).
+- Android signal calls reply exactly once, even if the reply callback throws.
+- README comparison rows "Security keys" and "Conditional create" now say "Not checked" for the competitor.
 
 ### Changed
 - `appid` is passed through on Android and accepted but ignored on iOS/macOS for non-browser apps (Apple restricts it to web browsers); `clientExtensionResults.appid` is always null there.

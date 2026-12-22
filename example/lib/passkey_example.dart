@@ -22,6 +22,16 @@ class _PasskeyExampleState extends State<PasskeyExample> {
   // Last registered credential id (base64url), used by the Signal API buttons.
   String? _lastCredentialId;
   static const _exampleUserId = 'dXNlci0xMjM';
+  // Fake login form for the savePassword example.
+  final _usernameController = TextEditingController(text: 'user@example.com');
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _usernameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -264,6 +274,56 @@ class _PasskeyExampleState extends State<PasskeyExample> {
     ),
   );
 
+  /// Example: one sheet with saved passwords and passkeys. Shows the result
+  /// type and, for passwords, the username only (never the password).
+  Future<void> _signIn() async {
+    setState(() {
+      _isLoading = true;
+      _status = 'Signing in...';
+    });
+    try {
+      final request = FlutterPasskeyService.createAuthenticationOptions(
+        challenge:
+            'your-server-generated-challenge', // Get this from your server
+        rpId: _rpId,
+      );
+      final result = await FlutterPasskeyService.signIn(passkey: request);
+      setState(() {
+        _status = switch (result) {
+          PasskeySignInResult(:final credential) =>
+            'Signed in with a passkey.\nID: ${credential.id}',
+          PasswordSignInResult(:final username) =>
+            'Signed in with a password.\nUsername: $username',
+        };
+        _isLoading = false;
+      });
+    } catch (e) {
+      _handleError(e);
+    }
+  }
+
+  /// Example: offer to save the fake form's password after a login.
+  Future<void> _savePassword() async {
+    setState(() {
+      _isLoading = true;
+      _status = 'Saving password...';
+    });
+    try {
+      await FlutterPasskeyService.savePassword(
+        username: _usernameController.text,
+        password: _passwordController.text,
+        domain: _rpId,
+        title: 'Example',
+      );
+      setState(() {
+        _status = 'Save password: request completed';
+        _isLoading = false;
+      });
+    } catch (e) {
+      _handleError(e);
+    }
+  }
+
   void _handleError(dynamic error) {
     setState(() {
       _isLoading = false;
@@ -410,6 +470,28 @@ class _PasskeyExampleState extends State<PasskeyExample> {
             OutlinedButton(
               onPressed: _isLoading ? null : _signalCurrentUserDetails,
               child: Text('Signal current user details'),
+            ),
+            SizedBox(height: 8),
+            Text('Passwords', style: Theme.of(context).textTheme.titleMedium),
+            SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _isLoading ? null : _signIn,
+              child: Text('Sign in (password or passkey)'),
+            ),
+            TextField(
+              key: Key('password-form-username'),
+              controller: _usernameController,
+              decoration: InputDecoration(labelText: 'Username'),
+            ),
+            TextField(
+              key: Key('password-form-password'),
+              controller: _passwordController,
+              obscureText: true,
+              decoration: InputDecoration(labelText: 'Password'),
+            ),
+            OutlinedButton(
+              onPressed: _isLoading ? null : _savePassword,
+              child: Text('Save password'),
             ),
             SizedBox(height: 8),
             _buildCapabilitiesCard(),

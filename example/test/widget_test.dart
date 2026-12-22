@@ -15,6 +15,13 @@ class _FakePlatform extends FlutterPasskeyServicePlatform
         securityKey: null,
       );
 
+  String? lastSavedUsername;
+
+  @override
+  Future<void> savePassword(SavePasswordRequest request) async {
+    lastSavedUsername = request.username;
+  }
+
   String? lastUnknownCredentialId;
 
   @override
@@ -53,6 +60,8 @@ void main() {
     expect(find.text('Register conditionally'), findsOneWidget);
     expect(find.text('Use security key'), findsOneWidget);
     expect(find.byType(Switch), findsOneWidget);
+    expect(find.text('Sign in (password or passkey)'), findsOneWidget);
+    expect(find.text('Save password'), findsOneWidget);
     expect(find.text('Signal unknown credential'), findsOneWidget);
     expect(find.text('Signal all accepted credentials'), findsOneWidget);
     expect(find.text('Signal current user details'), findsOneWidget);
@@ -61,5 +70,11 @@ void main() {
     await tester.tap(find.text('Signal unknown credential'));
     await tester.pumpAndSettle();
     expect(fake.lastUnknownCredentialId, 'AQID');
+
+    await tester.enterText(find.byKey(Key('password-form-password')), 'secret');
+    await tester.ensureVisible(find.text('Save password'));
+    await tester.tap(find.text('Save password'));
+    await tester.pumpAndSettle();
+    expect(fake.lastSavedUsername, 'user@example.com');
   });
 }
